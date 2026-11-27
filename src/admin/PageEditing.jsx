@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import ContentEditor from './ContentEditor.jsx';
+import AssemblyEditor from './AssemblyEditor.jsx';
 import CmsLibrary from './cms/CmsLibrary.jsx';
 import VisualPageBuilder from './builder/VisualBuilder.jsx';
 
@@ -103,14 +104,18 @@ function LayoutDraft({client,onLock}){
  </section>;
 }
 export default function PageEditing(props){
- const [mode,setMode]=useState(()=>props.allowPublish&&props.initialCms?'cms':'copy'),[layoutVisited,setLayoutVisited]=useState(false);
+ const enabled=import.meta.env.VITE_AGRY_OWNER_ASSEMBLY_ENABLE==='1';
+ const [mode,setMode]=useState(()=>enabled&&props.openLiveEditor?'assembly':props.allowPublish&&props.initialCms?'cms':'copy'),[layoutVisited,setLayoutVisited]=useState(false);
+ const [assemblyVisited,setAssemblyVisited]=useState(()=>Boolean(enabled&&props.openLiveEditor));
  const [cmsVisited,setCmsVisited]=useState(()=>Boolean(props.allowPublish&&props.initialCms));
  return <>
   <div className="layout-actions" role="group" aria-label="Page editing modes">
+   {enabled&&<button type="button" className="secondary" aria-pressed={mode==='assembly'} onClick={()=>{setMode('assembly');setAssemblyVisited(true);}}>Live page editor</button>}
    <button type="button" className="secondary" aria-pressed={mode==='copy'} onClick={()=>setMode('copy')}>Existing sections</button>
    <button type="button" className="secondary" aria-pressed={mode==='layout'} onClick={()=>{setMode('layout');setLayoutVisited(true);}}>Visual builder</button>
    {props.allowPublish&&<button type="button" className="secondary" aria-pressed={mode==='cms'} onClick={()=>{setMode('cms');setCmsVisited(true);}}>Pages and blog</button>}
   </div>
+  {assemblyVisited&&<div hidden={mode!=='assembly'}><AssemblyEditor {...props}/></div>}
   <div hidden={mode!=='copy'}><ContentEditor {...props}/></div>
   {layoutVisited&&<div hidden={mode!=='layout'}><LayoutDraft {...props}/></div>}
   {cmsVisited&&<div hidden={mode!=='cms'}><CmsLibrary client={props.client} onLock={props.onLock}

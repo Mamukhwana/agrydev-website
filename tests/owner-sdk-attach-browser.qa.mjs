@@ -14,6 +14,7 @@ const provider='https://qjfjbfwuvwyholifdaon.supabase.co';
 const workerOff=process.env.AGRY_ATTACH_WORKER_OFF==='1';
 const contentMode=process.env.AGRY_QA_CONTENT==='1';
 const layoutMode=contentMode&&process.env.AGRY_QA_LAYOUT==='1';
+const assemblyMode=contentMode&&process.env.AGRY_QA_ASSEMBLY==='1';
 const cmsMode=contentMode&&process.env.AGRY_QA_CMS==='1';
 const host=contentMode?'127.0.0.1':new URL(origin).hostname;
 const browserOrigin='https://'+host;
@@ -42,7 +43,13 @@ try {
     const args=cmsArgs[op].map(k=>body[k]);
     return (await db.query('select public.agry_owner_cms_'+op+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as value',args)).rows[0].value;
   }):null;
-  const f=fixture({contentRpc:content?.rpc,layoutRpc:content?.layoutRpc,cmsRpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
+  if(assemblyMode)await content.db.exec(await readFile(new URL('../supabase/pending/202611270012_agry_owner_assembly.sql',import.meta.url),'utf8'));
+  const assemblyArgs={read:['p_page'],save:['p_page','p_expected_revision','p_draft'],release:['p_page','p_expected_revision','p_action']};
+  const assemblyRpc=assemblyMode?(op,body,claims)=>content.withRole('authenticated',claims,async db=>{
+    const args=assemblyArgs[op].map(k=>body[k]);
+    return (await db.query('select public.agry_owner_assembly_'+op+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as value',args)).rows[0].value;
+  }):null;
+  const f=fixture({contentRpc:content?.rpc,layoutRpc:content?.layoutRpc,cmsRpc,assemblyRpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
   let port;
   server=createServer({key:await readFile(join(tmp,'key.pem')),cert:await readFile(join(tmp,'cert.pem'))},
     async (req,res)=>{
@@ -64,7 +71,7 @@ try {
         const r=await f.worker.fetch(new Request(origin+req.url,{
           method:req.method,headers,...(n?{body:Buffer.concat(chunks)}:{}),
         }),{...environment,AGRY_OWNER_SESSION_MODE:'sdk-attach',
-          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',AGRY_OWNER_LAYOUT_ENABLE:layoutMode?'1':'0',AGRY_OWNER_CMS_ENABLE:cmsMode?'1':'0',ASSETS:{fetch:async req=>{
+          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',AGRY_OWNER_LAYOUT_ENABLE:layoutMode?'1':'0',AGRY_OWNER_ASSEMBLY_ENABLE:assemblyMode?'1':'0',AGRY_OWNER_CMS_ENABLE:cmsMode?'1':'0',ASSETS:{fetch:async req=>{
           const url=new URL(req.url);
           const p=resolve(build,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
           if(!p.startsWith(build+sep))return new Response(null,{status:400});
@@ -73,8 +80,8 @@ try {
         }}});
         if(r.status>=400&&req.url.startsWith('/__owner-api/'))denied.push([req.url,r.status]);
         const responseHeaders=Object.fromEntries(r.headers);
-        if(layoutMode&&responseHeaders['content-security-policy'])
-          responseHeaders['content-security-policy']=responseHeaders['content-security-policy'].replace(origin+'/builder-preview.html',local+'/builder-preview.html');
+        if((layoutMode||assemblyMode)&&responseHeaders['content-security-policy'])
+          responseHeaders['content-security-policy']=responseHeaders['content-security-policy'].replace(origin+'/builder-preview.html',local+'/builder-preview.html').replace(origin+'/page-preview/',local+'/page-preview/');
         res.writeHead(r.status,responseHeaders).end(Buffer.from(await r.arrayBuffer()));
       }catch {res.writeHead(503).end();}
     });
@@ -258,6 +265,37 @@ try {
    await p.getByRole('dialog').getByRole('button',{name:'Publish saved revision'}).click();
    await p.getByRole('link',{name:'Open the published version'}).waitFor();
    assert.equal((await publicRecord())[0].body,'# A heading\n\nOnly synthetic test content.');
+   await p.reload();
+   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  }
+  if(assemblyMode){
+   await p.getByRole('button',{name:'Pages & notice'}).click();
+   await p.getByRole('button',{name:'Live page editor',exact:true}).click();
+   await p.locator('.assembly-workspace select').first().selectOption('camps');
+   const preview=p.frameLocator('iframe[title="AGRYDEV live page preview"]');
+   try{await preview.getByRole('button',{name:'Edit Hero banner',exact:true}).waitFor({timeout:8500});}
+   catch(e){console.log('synthetic preview:',p.frames().map(f=>f.url()),errors);throw e;}
+   await preview.getByRole('button',{name:'Edit Hero banner',exact:true}).click();
+   await p.getByRole('textbox',{name:'Heading',exact:true}).last().fill('New temporary hero copy');
+   await preview.getByRole('heading',{name:'New temporary hero copy'}).waitFor();
+   await p.getByRole('button',{name:'Save section copy',exact:true}).click();
+   await p.getByText('Section copy saved privately.').waitFor();
+   await p.getByRole('button',{name:'Move section 1 down',exact:true}).click();
+   await p.getByRole('button',{name:/Add .*callout.*preset/i}).click();
+   await preview.getByRole('button',{name:/Edit .*callout/i}).waitFor();
+   await p.getByRole('button',{name:'Save page layout',exact:true}).click();
+   await p.getByText('Layout saved privately.').waitFor();
+   const publicRows=()=>content.withRole('anon',{},async db=>(await db.query("select public.agry_public_assembly_read('camps') as value")).rows[0].value);
+   assert.equal(await publicRows(),null);
+   await p.getByRole('button',{name:'Publish saved layout…',exact:true}).click();
+   await p.getByRole('button',{name:'Confirm public change',exact:true}).click();
+   await p.getByText('The saved layout was published.').waitFor();
+   assert.equal((await publicRows())[0].section,'tracks');
+   assert.ok((await publicRows()).some(r=>r.kind==='preset'&&r.preset==='callout'));
+   await p.getByRole('button',{name:'Restore original layout…',exact:true}).click();
+   await p.getByRole('button',{name:'Confirm public change',exact:true}).click();
+   await p.getByText('The site now uses its original section order. Your draft is kept.').waitFor();
+   assert.equal(await publicRows(),null);
    await p.reload();
    await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   }

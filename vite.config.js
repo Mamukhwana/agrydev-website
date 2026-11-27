@@ -11,6 +11,7 @@ export default defineConfig(({mode})=>{
       throw new Error('An enabled AGRYDEV admin build needs its Supabase publishable key.');
     }
     input.admin=fileURLToPath(new URL('./admin.html',import.meta.url));
+    if(env.VITE_AGRY_OWNER_ASSEMBLY_ENABLE==='1') input.pagePreview=fileURLToPath(new URL('./page-preview.html',import.meta.url));
   }
   const media=(cookies||attach)&&env.VITE_AGRY_OWNER_MEDIA_ENABLE==='1';
   const plugins=[{name:'agry-owner-cookie-csp',transformIndexHtml(html,context){

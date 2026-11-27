@@ -14,7 +14,7 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
+const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "assembly-read":100,"assembly-save":205120,"assembly-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -346,6 +346,22 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
       }
       if (session.phase!=='inbox') return denied(false);
+      if(op.startsWith('assembly-')){
+        if(env.AGRY_OWNER_ASSEMBLY_ENABLE!=='1')return answer(404,{error:'not_found'});
+        const operation=op.slice(9);
+        const fields=operation==='read'?['p_page']:operation==='save'?['p_page','p_expected_revision','p_draft']:['p_page','p_expected_revision','p_action'];
+        if(!keys(input,...fields)||!Object.hasOwn(contentSections,input.p_page)||
+           (operation!=='read'&&(!Number.isSafeInteger(input.p_expected_revision)||input.p_expected_revision<0||input.p_expected_revision>=2147483647))||
+           (operation==='save'&&input.p_draft!==null&&!Array.isArray(input.p_draft))||
+           (operation==='release'&&!['publish','reset'].includes(input.p_action)))return malformed();
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_assembly_'+operation,session.token,input,true);
+        if(!result.ok)return authFault(result.status)?denied():result.code==='22023'?malformed():unavailable();
+        if(result.data?.status==='conflict')return answer(409,{error:'revision_conflict'});
+        const {page,revision,draft,publishedRevision,published}=result.data||{};
+        if(page!==input.p_page||!Number.isSafeInteger(revision)||revision<0||
+          (draft!==null&&!Array.isArray(draft))||(published!==null&&!Array.isArray(published)))return unavailable();
+        return answer(200,{data:{page,revision,draft,publishedRevision,published}});
+      }
       if(op==='section-release'){
         if(env.AGRY_OWNER_CMS_ENABLE!=='1')return answer(404,{error:'not_found'});
         if(!keys(input,'p_page','p_section','p_expected_revision','p_action')||
@@ -507,6 +523,15 @@ return {async fetch(request,env){
   if(path==='/public-cms')return publicCms(request,env,options?.fetchProvider??fetch);
   const nav=['GET','HEAD'].includes(request.method);
   const redirect=(to)=>new Response(null,{status:303,headers:{...noCache,location:to}});
+  if(path==='/page-preview/'||path==='/page-preview'||path==='/page-preview/index.html'){
+    if(!nav||url.origin!==ownerOrigin||env.AGRY_OWNER_ASSEMBLY_ENABLE!=='1')return answer(404,{error:'not_found'});
+    const page=await env.ASSETS.fetch(request);
+    const headers=new Headers(page.headers);
+    for(const [name,value] of Object.entries(noCache))headers.set(name,value);
+    headers.set('x-frame-options','SAMEORIGIN');
+    headers.set('content-security-policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-ancestors 'self'; sandbox allow-scripts; form-action 'none'; base-uri 'none'");
+    return new Response(page.body,{status:page.status,headers});
+  }
   if(path==='/builder-preview.html'){
     if(!nav||url.origin!==ownerOrigin||env.AGRY_OWNER_LAYOUT_ENABLE!=='1')return answer(404,{error:'not_found'});
     const page=await env.ASSETS.fetch(request);
@@ -532,7 +557,13 @@ return {async fetch(request,env){
     if (session?.phase!=='inbox') return redirect(site?publicSite:'/login/');
   }
   const page=await env.ASSETS.fetch(request);
-  if (!dashboard&&!login&&!site) return page;
+  if (!dashboard&&!login&&!site){
+    if(env.AGRY_OWNER_ASSEMBLY_ENABLE==='1'&&nav&&path.startsWith('/assets/')&&request.headers.get('origin')==='null'){
+      const headers=new Headers(page.headers);headers.set('access-control-allow-origin','*');headers.set('vary','Origin');
+      return new Response(page.body,{status:page.status,headers});
+    }
+    return page;
+  }
   const headers=new Headers(page.headers);
   for (const [name,value] of Object.entries(noCache)) headers.set(name,value);
   const connect=env.AGRY_OWNER_SESSION_MODE==='sdk-attach'?"'self' "+project:"'self'";
@@ -540,8 +571,11 @@ return {async fetch(request,env){
   headers.set('content-security-policy',
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"+mediaBlob+"; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
   if(site)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src https://mamukhwana.github.io');
-  else if(env.AGRY_OWNER_LAYOUT_ENABLE==='1')
-    headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src '+ownerOrigin+'/builder-preview.html');
+  else{
+    const sources=[...(env.AGRY_OWNER_LAYOUT_ENABLE==='1'?[ownerOrigin+'/builder-preview.html']:[]),
+      ...(env.AGRY_OWNER_ASSEMBLY_ENABLE==='1'?[ownerOrigin+'/page-preview/']:[])];
+    if(sources.length)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src '+sources.join(' '));
+  }
   return new Response(page.body,{status:page.status,headers});
 }};
 }

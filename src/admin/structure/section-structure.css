@@ -1,0 +1,49 @@
+.as-structure{--ink:#173e30;--soft:#edf4ed;--line:#c4d6c8;--muted:#486559;--accent:#215c45;min-width:0;color:var(--ink)}
+.as-structure *{box-sizing:border-box}
+.as-title{display:flex;align-items:end;justify-content:space-between;gap:11px;flex-wrap:wrap;margin:2px 0 15px}
+.as-title h2{margin:4px 0 7px;font-size:clamp(1.5rem,3vw,2.05rem);letter-spacing:-.03em}
+.as-title p{margin:0;font-size:.67rem;letter-spacing:.12em;color:#3c6956;font-weight:810}
+.as-title>div>span{font-size:.87rem;color:var(--muted);line-height:1.45}
+.as-count,.as-preview-head>span{display:inline-flex;padding:5px 8px;border:1px solid #afc5b5;border-radius:5px;font-size:.72rem;font-weight:750;background:#edf5ec;color:#315c49}
+.as-layout{display:grid;grid-template-columns:minmax(240px,335px) minmax(0,1fr);align-items:start;gap:13px}
+.as-side{display:grid;gap:9px;min-width:0}
+.as-panel,.as-preview{min-width:0;background:#fbfdf9;border:1px solid var(--line);border-radius:8px;padding:10px}
+.as-panel header{display:flex;align-items:center;gap:6px}
+.as-panel h3{font-size:.99rem;margin:0}
+.as-panel h3:focus{outline:2px solid #a45736;outline-offset:4px}
+.as-panel p,.as-status,.as-error{font-size:.76rem;line-height:1.43;color:var(--muted);margin:6px 0}
+.as-panel .as-list,.as-panel .as-palette{list-style:none;padding:0;margin:0}
+.as-row,.as-palette>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px;background:#f3f7f0;border:1px solid var(--line);border-radius:5px;padding:3px}
+.as-row-active{border-color:#77a58a;background:#e7f2e6;box-shadow:inset 3px 0 #4b8264}
+.as-row-buttons{display:flex;gap:2px}
+.as-structure button{font:inherit;cursor:pointer;color:var(--accent);background:#fbfefb;border:1px solid #b3c8b9;border-radius:4px;padding:4px}
+.as-structure button:disabled{opacity:.52;cursor:not-allowed}
+.as-structure button:not(:disabled):hover{background:#e3efe4}
+.as-structure :is(button,input,textarea):focus-visible{outline:2px solid #a45736;outline-offset:2px}
+.as-mini{min-width:36px;min-height:38px;display:inline-grid;place-items:center}
+.as-grip[draggable=true]{cursor:grab}
+.as-grip[draggable=true]:active{cursor:grabbing}
+.as-structure .as-select-row{text-align:left;background:transparent;border-color:transparent;min-height:38px;display:grid;align-content:center;gap:3px;min-width:0;overflow-wrap:anywhere}
+.as-select-row strong,.as-palette strong{font-size:.76rem}
+.as-select-row>span,.as-palette small{font-size:.64rem;color:#486b5a}
+.as-drop{border:1px solid transparent;border-radius:4px;min-height:6px;text-align:center;font-size:.69rem;font-weight:760}
+.as-drop-ready{min-height:25px;padding-block:4px;border-style:dashed;border-color:#83a992;background:#ebf6ea;color:#386951}
+.as-drop-ready:hover{background:#d3ead3}
+.as-palette{display:grid;gap:5px}
+.as-palette-label{display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+.as-palette-label svg{flex:none}
+.as-palette-label :is(strong,small){display:block}
+.as-inspect>strong{display:block;margin-top:8px}
+.as-inspect label{display:grid;gap:4px;font-size:.81rem;font-weight:720;margin-top:8px;min-width:0}
+.as-inspect :is(input,textarea){width:100%;padding:7px;font:inherit;border:1px solid #acc5b3;border-radius:4px;background:white;color:#173e30;resize:vertical;min-height:38px}
+.as-inspect .as-remove{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:7px;color:#813c2d;font-size:.77rem}
+.as-preview{padding:0;overflow:hidden}
+.as-preview-head{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);background:#edf4ed;font-size:.83rem}
+.as-preview-content{min-width:0}
+.as-preview-content>iframe{display:block;width:100%;border:0}
+.as-preview-content>p{margin:0;padding:15px;font-size:.85rem;color:var(--muted)}
+.as-status{min-height:1em;margin:0;padding:0 2px}
+.as-error{background:#ffede5;color:#8b3c25;border-radius:5px;padding:8px 10px}
+@media(max-width:1050px){.as-layout{grid-template-columns:minmax(240px,295px) minmax(0,1fr)}}
+@media(max-width:800px){.as-layout{grid-template-columns:minmax(0,1fr)}.as-side{grid-template-columns:repeat(2,minmax(0,1fr))}.as-inspect,.as-status{grid-column:1/-1}}
+@media(max-width:510px){.as-side{grid-template-columns:minmax(0,1fr)}.as-mini,.as-structure .as-select-row{min-height:44px}.as-mini{min-width:44px}}

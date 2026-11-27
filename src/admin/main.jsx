@@ -26,7 +26,7 @@ function ownerRequest(op,input={},options={}){
 }
 const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics',agry_owner_content_read:'content-read',
   agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare',
-  agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save',agry_owner_section_release:'section-release',
+  agry_owner_assembly_read:'assembly-read',agry_owner_assembly_save:'assembly-save',agry_owner_assembly_release:'assembly-release',agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save',agry_owner_section_release:'section-release',
   agry_owner_cms_list:'cms-list',agry_owner_cms_read:'cms-read',agry_owner_cms_create:'cms-create',
   agry_owner_cms_save:'cms-save',agry_owner_cms_release:'cms-release'};
 const directRoute=next=>{
@@ -209,7 +209,7 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
        :page==='pages'&&import.meta.env.VITE_AGRY_OWNER_CONTENT_ENABLE==='1'?
         (import.meta.env.VITE_AGRY_OWNER_LAYOUT_ENABLE==='1'?
-          <PageEditing initialPage={initialEdit} initialCms={editCms?{kind:params.get('edit_kind'),slug:params.get('edit_slug')}:null}
+          <PageEditing openLiveEditor={isEditionPage(requested)} initialPage={initialEdit} initialCms={editCms?{kind:params.get('edit_kind'),slug:params.get('edit_slug')}:null}
            client={client} onLock={onLock} allowPublish={import.meta.env.VITE_AGRY_OWNER_CMS_ENABLE==='1'} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>:
           <ContentEditor initialPage={initialEdit} client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>)
        :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>

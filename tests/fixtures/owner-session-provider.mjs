@@ -10,7 +10,7 @@ export const environment={
   AGRY_OWNER_SESSION_KEY:Buffer.alloc(32,153).toString('base64url'),
   AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture_abcdefghijklmnopqrst',
 };
-export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,contentRpc=null,layoutRpc=null,cmsRpc=null}={}){
+export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,contentRpc=null,layoutRpc=null,cmsRpc=null,assemblyRpc=null}={}){
   const f={now:providersNow,verified,member:true,revocationWorks:true,providerSession:true,calls:[],
     factorActive:true,expectedSession:session,badMetrics:false};
   const token=(aal,id=owner,sid=session)=>{
@@ -59,6 +59,11 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
         token_type:'bearer',expires_in:3600,user:user()});
     }
     if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
+    if(p.startsWith('/rest/v1/rpc/agry_owner_assembly_')&&assemblyRpc){
+      if(!claims)return reply({},401);
+      try{return reply(await assemblyRpc(p.split('_').at(-1),data,claims));}
+      catch(e){return reply({code:e.code},e.code==='42501'?403:400);}
+    }
     if(p.startsWith('/rest/v1/rpc/agry_owner_cms_')&&cmsRpc){
       if(!claims)return reply({},401);
       try{return reply(await cmsRpc(p.split('_').at(-1),data,claims));}
