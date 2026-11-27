@@ -12,13 +12,12 @@ import marketGardenSmall from './assets/fieldframe-market-garden-small.webp';
 import youthGrowing from './assets/fieldframe-youth-growing.webp';
 import farmTraining from './assets/fieldframe-bootcamp-training.webp';
 import summitProduce from './assets/fieldframe-summit-produce.webp';
-import fieldWalk from './assets/farmer-in-field-1200.webp';
+import growerPartnership from './assets/fieldframe-grower-partnership.webp';
 import landscapePhoto from './assets/clarens-farms-1200.webp';
 import harvestPhoto from './assets/organic-produce-1200.webp';
 import greenhousePhoto from './assets/sa-greenhouse.webp';
 import photoCredits from './credits.json';
 const marketCrates = landscapePhoto;
-const partnerPhoto = fieldWalk;
 import {
   ArrowRight as LucideArrowRight,
   CheckCircle2,
@@ -1113,7 +1112,7 @@ export default function App({editor=null}={}) {
           {/* 6. CORPORATE & ESD PARTNERSHIP CALLOUT STRIP */}
           <section data-site-section="partnerships" className="mc-partner-band py-16 bg-[#0F3D2E] text-white">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
-              <Photo src={partnerPhoto} alt="A farmer walking across a South African field"/>
+              <Photo src={growerPartnership} alt="Illustrative scene of growers and a buyer inspecting crates of leafy vegetables together"/>
               <div className="max-w-2xl space-y-3">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#7CE35B]">
                   Corporate ESD • Municipalities • DFIs • Agritech Sponsors
@@ -1702,7 +1701,7 @@ export default function App({editor=null}={}) {
         <main id="main-content" tabIndex={-1} className="fieldframe-attribution flex-1">
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-labelledby="fieldframe-attribution-title">
             <h1 id="fieldframe-attribution-title" tabIndex={-1}>Image attribution</h1>
-            <p>The homepage market garden, youth training and summit scenes are generated illustrations, not photographs of AGRYDEV sites, participants or events. The sourced photographs listed below are not presented as affiliated with AGRYDEV and are resized and cropped to fit.</p>
+            <p>The homepage market garden, youth training, summit and grower partnership scenes are generated illustrations, not photographs of AGRYDEV sites, participants or events. The sourced photographs listed below are not presented as affiliated with AGRYDEV and are resized and cropped to fit.</p>
             <ul>{photoCredits.map(({title,source,Artist,LicenseShortName,LicenseUrl}) => (
               <li key={source}>
                 <a href={source}>{title}</a>
