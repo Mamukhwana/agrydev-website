@@ -1,0 +1,240 @@
+/* Fieldframe inner pages. Append after inspiration.css; stays scoped to the three .mc-* routes. */
+.mc-root.ce-fieldframe main:is(.mc-camps,.mc-summit,.mc-corporate) {
+  --ffi-paper:#f6f6ed;
+  --ffi-soft:#e7eee1;
+  --ffi-ink:#18362d;
+  --ffi-forest:#133a31;
+  --ffi-deep:#102d25;
+  --ffi-peach:#f6b281;
+  --ffi-apricot:#ffd2ac;
+  --ffi-rule:#bac6b7;
+  --ffi-umber:#893d26;
+  color:var(--ffi-ink);
+  background:var(--ffi-paper);
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > .mc-inner-hero {
+  position:relative;
+  isolation:isolate;
+  background:var(--ffi-forest)!important;
+  color:#fffcee;
+  border:0;
+  padding-block:clamp(42px,7vw,110px) clamp(95px,12vw,175px);
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > .mc-inner-hero::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(112deg,rgba(10,43,35,.97),rgba(14,45,36,.87) 52%,rgba(13,42,31,.74) 100%);
+  pointer-events:none;
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > .mc-inner-hero::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:auto 0 -1px;
+  height:clamp(40px,6vw,91px);
+  background:var(--ffi-paper);
+  clip-path:polygon(0 49%,24% 64%,51% 34%,75% 55%,100% 0,100% 100%,0 100%);
+  pointer-events:none;
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > .mc-inner-hero > div.max-w-7xl {
+  position:static;
+  width:100%;
+  max-width:90rem;
+  margin-inline:auto;
+  padding-inline:clamp(16px,4.35vw,64px);
+}
+.mc-root.ce-fieldframe .mc-camps-hero > div > div.grid {
+  grid-template-columns:minmax(0,1.46fr) minmax(0,.78fr);
+  grid-template-rows:auto;
+  align-items:center;
+  gap:clamp(24px,6vw,100px);
+}
+.mc-root.ce-fieldframe .mc-camps-hero > div > div.grid > div,
+.mc-root.ce-fieldframe :is(.mc-summit-hero,.mc-corporate-hero) > div > div {
+  grid-area:auto;
+  min-width:0;
+}
+.mc-root.ce-fieldframe :is(.mc-summit-hero,.mc-corporate-hero) > div.max-w-7xl {
+  display:block;
+}
+.mc-root.ce-fieldframe .mc-inner-hero .mc-photo {
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  width:100%;
+  height:100%;
+  margin:0;
+  border:0;
+  border-radius:0!important;
+  aspect-ratio:auto;
+  background:var(--ffi-forest);
+  pointer-events:none;
+}
+.mc-root.ce-fieldframe .mc-inner-hero .mc-photo img {
+  height:100%;
+  opacity:1;
+  object-position:50% 56%;
+}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo img {object-position:54% 62%}
+.mc-root.ce-fieldframe .mc-corporate-hero .mc-photo img {object-position:52% 63%}
+.mc-root.ce-fieldframe .mc-inner-hero :is(div.space-y-5,.mc-photo + div) {position:relative;z-index:1}
+.mc-root.ce-fieldframe :is(.mc-summit-hero,.mc-corporate-hero) > div > .max-w-3xl {
+  max-width:61rem;
+  margin-inline:auto;
+  text-align:center;
+}
+.mc-root.ce-fieldframe .mc-inner-hero h1 {
+  font-size:clamp(2.45rem,6.05vw,5.8rem);
+  color:#fcfaf0;
+  line-height:.98;
+  letter-spacing:-.062em;
+  text-wrap:balance;
+  font-weight:690;
+}
+.mc-root.ce-fieldframe .mc-inner-hero h1 span {
+  color:var(--ffi-apricot)!important;
+  font-family:inherit!important;
+}
+.mc-root.ce-fieldframe .mc-inner-hero p {
+  color:#fffcee;
+  font-size:clamp(1rem,1.8vw,1.24rem);
+  line-height:1.55;
+  max-width:55ch;
+  overflow-wrap:break-word;
+}
+.mc-root.ce-fieldframe :is(.mc-summit-hero,.mc-corporate-hero) h1 {max-width:20ch;margin-inline:auto}
+.mc-root.ce-fieldframe :is(.mc-summit-hero,.mc-corporate-hero) p {margin-inline:auto}
+.mc-root.ce-fieldframe :is(.mc-summit-hero,.mc-corporate-hero) .flex.flex-wrap {justify-content:center}
+.mc-root.ce-fieldframe .mc-inner-hero :is(div.space-y-5 > :first-child) {
+  background:rgba(16,45,37,.84)!important;
+  border:1px solid #e4efe16e;
+  color:#fffcee!important;
+  padding:.39rem .65rem;
+  border-radius:1px;
+  font-size:.67rem;
+  letter-spacing:.09em;
+  line-height:1.45;
+  max-width:100%;
+  flex-wrap:nowrap;
+  text-align:left;
+}
+.mc-root.ce-fieldframe .mc-inner-hero div.space-y-5 > :first-child svg {flex:none;color:var(--ffi-apricot)}
+.mc-root.ce-fieldframe .mc-inner-hero button,
+.mc-root.ce-fieldframe main:is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) [class*="cursor-pointer"] {
+  min-height:44px;
+  border-radius:2px;
+}
+.mc-root.ce-fieldframe .mc-inner-hero button {
+  background:var(--ffi-peach)!important;
+  color:#261f16!important;
+  border:1px solid transparent!important;
+  padding:10px clamp(12px,1.45vw,19px);
+  line-height:1.28;
+  box-shadow:none!important;
+  font-size:.875rem;
+  max-width:100%;
+  white-space:normal;
+  word-break:normal;
+}
+.mc-root.ce-fieldframe .mc-inner-hero button:hover {background:#ffd0a9!important;filter:none}
+.mc-root.ce-fieldframe .mc-inner-hero button + button {
+  background:#102d25bd!important;
+  color:#fffcee!important;
+  border-color:#e7e7da9e!important;
+}
+.mc-root.ce-fieldframe .mc-inner-hero button + button:hover {background:#245145!important}
+.mc-root.ce-fieldframe .mc-inner-hero button:focus-visible {outline-color:var(--ffi-apricot)!important}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div {
+  padding:clamp(14px,2.6vw,31px);
+  border:1px solid #c4d5bd;
+  border-top:3px solid var(--ffi-peach);
+  background:#123a30f2!important;
+  border-radius:2px!important;
+  box-shadow:none!important;
+}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div > div:first-child {flex-wrap:wrap;gap:9px}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div > div:first-child > span:last-child {background:var(--ffi-peach);color:#261f16;border-radius:2px}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div [class*="text-[#7CE35B]"],
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div [class*="text-[#C86D44]"] {color:var(--ffi-apricot)}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div > .grid > div {min-width:0;padding:10px;border-radius:1px}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div h3 {line-height:1.12;font-weight:740}
+.mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div p {font-size:.87rem}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) {
+  background:var(--ffi-paper);
+  border:none;
+  padding-block:clamp(34px,6vw,81px);
+}
+.mc-root.ce-fieldframe .mc-summit > section:nth-of-type(3) {background:var(--ffi-soft)!important}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) :is(h2,h3) {
+  color:var(--ffi-ink);
+  letter-spacing:-.035em;
+  line-height:1.09;
+  text-wrap:pretty;
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit) > section:not(.mc-inner-hero) h2 {
+  font-size:clamp(1.85rem,4.05vw,4.1rem);
+  letter-spacing:-.06em;
+  font-weight:680;
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) [class*="text-[#C86D44]"] {color:var(--ffi-umber)}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) [class*="rounded-2xl"],
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) [class*="rounded-3xl"] {
+  border-radius:2px;
+  border-color:var(--ffi-rule);
+  box-shadow:none;
+}
+.mc-root.ce-fieldframe .mc-camps > section:nth-of-type(2) button[class*="bg-[#0F3D2E]"] {
+  background:var(--ffi-forest)!important;
+  border-color:var(--ffi-forest);
+  box-shadow:inset 4px 0 var(--ffi-peach);
+}
+.mc-root.ce-fieldframe .mc-camps > section:nth-of-type(2) button[class*="bg-[#0F3D2E]"] h3 {color:#fffcee}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) button[class*="bg-[#7CE35B]"] {
+  background:var(--ffi-peach)!important;
+  color:#261f16!important;
+}
+.mc-root.ce-fieldframe :is(.mc-camps,.mc-summit) > section:not(.mc-inner-hero) :is(button,div,span)[class*="bg-[#7CE35B]"]:not(button) {
+  background:#eddac4;
+  color:var(--ffi-ink);
+}
+.mc-root.ce-fieldframe .mc-summit > section:nth-of-type(2) > div > .grid > div {
+  background:transparent;
+  border:0;
+  border-top:2px solid var(--ffi-rule);
+  padding-inline:0;
+}
+.mc-root.ce-fieldframe .mc-summit > section:nth-of-type(3) > div > .grid > div,
+.mc-root.ce-fieldframe .mc-corporate > section:nth-of-type(2) > .grid > div {
+  min-width:0;
+  border-top:2px solid var(--ffi-umber);
+  border-width:2px 1px 1px;
+}
+.mc-root.ce-fieldframe :is(.mc-summit,.mc-corporate) > section:not(.mc-inner-hero) > div > .grid > div > .w-full,
+.mc-root.ce-fieldframe .mc-corporate > section:nth-of-type(2) > .grid > div > .w-full {
+  align-self:flex-start;
+  width:auto;
+  padding-inline:clamp(12px,2vw,21px);
+  min-height:46px;
+  max-width:100%;
+  white-space:normal;
+}
+.mc-root.ce-fieldframe .mc-corporate > section:nth-of-type(2) > .grid > div > div > [class*="w-12"] {
+  border-radius:2px;
+  background:#e7eee1;
+  color:var(--ffi-forest);
+}
+@media (max-width:820px) {
+  .mc-root.ce-fieldframe .mc-camps-hero > div > div.grid {grid-template-columns:1fr}
+  .mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div {max-width:37rem}
+}
+@media (max-width:560px) {
+  .mc-root.ce-fieldframe :is(.mc-camps,.mc-summit,.mc-corporate) > .mc-inner-hero {padding-block:36px 75px}
+  .mc-root.ce-fieldframe .mc-inner-hero h1 {font-size:clamp(2.25rem,10.9vw,3.6rem)}
+  .mc-root.ce-fieldframe .mc-inner-hero::before {background:linear-gradient(160deg,#0a2b23f0 0%,#0e2d24e9 64%,#0d2a1fbd 100%)}
+}
+@media (max-width:374px) {
+  .mc-root.ce-fieldframe .mc-inner-hero button {justify-content:center;width:100%}
+  .mc-root.ce-fieldframe .mc-camps-hero .mc-photo + div > .grid {gap:7px}
+}

@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import wideField from './assets/clarens-landscape-1200.webp';
+import fieldWalk from './assets/farmer-in-field-1200.webp';
+import landscapePhoto from './assets/clarens-farms-1200.webp';
+import harvestPhoto from './assets/organic-produce-1200.webp';
+import greenhousePhoto from './assets/sa-greenhouse.webp';
+import photoCredits from './credits.json';
+const marketCrates = landscapePhoto;
+const partnerPhoto = fieldWalk;
 import {
-  ArrowRight,
+  ArrowRight as LucideArrowRight,
   CheckCircle2,
   Sprout,
   Tractor,
@@ -33,8 +41,7 @@ import {
   Ticket,
   Compass,
   Play,
-  Star,
-  Printer
+  Star
 } from 'lucide-react';
 
 /**
@@ -104,174 +111,149 @@ const AgrydevLogo = ({ variant = 'light', showTagline = true, iconOnly = false, 
   );
 };
 
-/**
- * Bright Custom Hero Illustration Card:
- * Modern Hydroponics, Agritech Tablet Analytics & Sandton-to-Farm Growth Vector Scene
- */
-const HeroAgritechIllustration = ({ onOpenCamp, onOpenClub }) => {
-  return (
-    <div className="relative rounded-3xl bg-white border-2 border-[#0F3D2E]/10 shadow-2xl shadow-[#0F3D2E]/10 p-6 sm:p-7 overflow-hidden">
-      {/* Bright Top Accent Gradient Strip */}
-      <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#0F3D2E] via-[#7CE35B] to-[#C86D44]" />
+// Decorative, original linework referencing crop rows; it encodes no statistics.
+function FieldframeEdge() {
+  return <svg className="fieldframe-edge" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path fill="#f6f6ed" d="M0 25h100l42 44h1158l42-44h98v45H0Z"/>
+    <path d="M0 25h100l42 44h1158l42-44h98" fill="none" stroke="#f6f6ed" strokeWidth="2"/>
+  </svg>;
+}
 
-      {/* Header Row */}
-      <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#0F3D2E]/10">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#7CE35B]/25 text-[#0F3D2E]">
-            <Sun className="w-5 h-5" />
-          </span>
-          <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#C86D44] block">
-              2027 Intake Now Open
-            </span>
-            <h3
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              className="text-base font-extrabold text-[#0F3D2E]"
-            >
-              Next-Gen Agri Ecosystem
-            </h3>
-          </div>
-        </div>
-        <span className="px-3 py-1 rounded-full bg-[#0F3D2E] text-[#7CE35B] text-[11px] font-bold tracking-wide">
-          Closes 6 Jan 2027
-        </span>
-      </div>
+function Furrows() {
+  return <svg className="field-furrows" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    {Array.from({length:12},(_,n) => <path key={n} d={`M ${-90+n*39},154 Q ${82+n*10},57 ${291+n*9},-6`} fill="none" stroke="currentColor" strokeWidth="1.25"/>)}
+    <path d="M0 139H460M0 1H460M44 0V140M420 0V140" fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="1"/>
+  </svg>;
+}
 
-      {/* Custom SVG Vector Scene: Greenhouse Hydroponics + Skyline + Smart Analytics */}
-      <div className="my-5 rounded-2xl bg-gradient-to-br from-[#EDF9E8] via-[#F7F9F8] to-[#FDF3EE] border border-[#0F3D2E]/10 p-4 relative overflow-hidden">
-        <svg
-          viewBox="0 0 460 205"
-          className="w-full h-auto block"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          role="img"
-          aria-label="Modern Hydroponic Greenhouse and Sandton Skyline Agritech Illustration"
-        >
-          {/* Sun & Warm Radiance */}
-          <circle cx="395" cy="42" r="24" fill="#7CE35B" fillOpacity="0.35" />
-          <circle cx="395" cy="42" r="14" fill="#C86D44" />
-
-          {/* Sandton Architectural Silhouette (Background Right) */}
-          <rect x="305" y="68" width="24" height="92" rx="4" fill="#0F3D2E" fillOpacity="0.14" />
-          <rect x="334" y="48" width="30" height="112" rx="4" fill="#0F3D2E" fillOpacity="0.22" />
-          <rect x="369" y="76" width="22" height="84" rx="4" fill="#0F3D2E" fillOpacity="0.14" />
-
-          {/* Modern Hydroponic Greenhouse Frame */}
-          <path
-            d="M28 160V94L135 44L242 94V160H28Z"
-            fill="#FFFFFF"
-            stroke="#0F3D2E"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <path d="M135 44V160" stroke="#0F3D2E" strokeWidth="1.5" strokeDasharray="4 4" />
-          <path d="M82 69V160" stroke="#0F3D2E" strokeWidth="1.5" strokeOpacity="0.3" />
-          <path d="M188 69V160" stroke="#0F3D2E" strokeWidth="1.5" strokeOpacity="0.3" />
-
-          {/* Vertical Hydroponic Towers Inside Greenhouse */}
-          {[58, 108, 162, 212].map((xPos, i) => (
-            <g key={i}>
-              <rect x={xPos - 6} y="88" width="12" height="70" rx="6" fill="#E6EFEA" />
-              <circle cx={xPos - 8} cy="102" r="6" fill="#7CE35B" />
-              <circle cx={xPos + 8} cy="112" r="6" fill="#0F3D2E" />
-              <circle cx={xPos - 8} cy="126" r="6" fill="#7CE35B" />
-              <circle cx={xPos + 8} cy="138" r="6" fill="#7CE35B" />
-            </g>
-          ))}
-
-          {/* Receding Crop Rows Foreground */}
-          <path
-            d="M16 178C125 154 275 148 444 152"
-            stroke="#0F3D2E"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M16 192C135 166 285 160 444 166"
-            stroke="#7CE35B"
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M65 202C175 180 305 174 444 180"
-            stroke="#C86D44"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-
-          {/* Floating Digital Agritech Tablet Badge */}
-          <g transform="translate(248, 86)">
-            <rect
-              x="0"
-              y="0"
-              width="184"
-              height="68"
-              rx="14"
-              fill="#0F3D2E"
-              stroke="#7CE35B"
-              strokeWidth="2"
-            />
-            <text x="16" y="24" fill="#7CE35B" fontSize="10" fontWeight="700" fontFamily="sans-serif">
-              SMART YIELD TELEMETRY
-            </text>
-            <text x="16" y="44" fill="#FFFFFF" fontSize="15" fontWeight="800" fontFamily="sans-serif">
-              +3.4x Commercial Margin
-            </text>
-            <rect x="16" y="53" width="110" height="5" rx="2.5" fill="#7CE35B" />
-            <rect x="132" y="53" width="34" height="5" rx="2.5" fill="#C86D44" />
-          </g>
-        </svg>
-      </div>
-
-      {/* Bright Quick-Access Cards inside Hero */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <button
-          onClick={onOpenCamp}
-          className="p-3.5 rounded-2xl bg-[#F7F9F8] hover:bg-[#7CE35B]/20 border border-[#0F3D2E]/10 text-left transition-all group cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <Tent className="w-4 h-4 text-[#C86D44]" />
-            <ChevronRight className="w-4 h-4 text-[#0F3D2E] group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <div
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            className="text-sm font-extrabold text-[#0F3D2E]"
-          >
-            Youth Agri Camps
-          </div>
-          <div className="text-[11px] text-[#1E242B]/70 mt-0.5">
-            Hands-on 2027 bootcamps
-          </div>
-        </button>
-
-        <button
-          onClick={onOpenClub}
-          className="p-3.5 rounded-2xl bg-[#F7F9F8] hover:bg-[#7CE35B]/20 border border-[#0F3D2E]/10 text-left transition-all group cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <Users className="w-4 h-4 text-[#0F3D2E]" />
-            <ChevronRight className="w-4 h-4 text-[#0F3D2E] group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <div
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            className="text-sm font-extrabold text-[#0F3D2E]"
-          >
-            Farmers Club
-          </div>
-          <div className="text-[11px] text-[#1E242B]/70 mt-0.5">
-            Direct off-taker network
-          </div>
-        </button>
-      </div>
-
-      {/* Bottom Metric Pill Bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#0F3D2E] text-white text-xs">
-        <span className="font-semibold text-[#D8E7E0]">5-Pillar Commercial Pathway</span>
-        <span className="font-extrabold text-[#7CE35B]">7-Day Member Onboarding →</span>
-      </div>
+function HeroAgritechIllustration({ onOpenCamp, onOpenClub }) {
+  return <article className="editorial-brief" aria-labelledby="brief-title">
+    <div className="brief-mast">
+      <div><span>2027 Intake Now Open</span><h3 id="brief-title">Next-Gen Agri Ecosystem</h3></div>
+      <time dateTime="2027-01-06">Closes 6 Jan 2027</time>
     </div>
-  );
-};
+    <div className="brief-number">
+      {editorialStudy==='C3' && <Furrows/>}
+      <span>SMART YIELD TELEMETRY</span><strong>+3.4x Commercial Margin</strong>
+    </div>
+    <div className="brief-routes">
+      <a href="#/camps" onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();onOpenCamp();}}}>
+        <strong>Youth Agri Camps</strong><span>Hands-on 2027 bootcamps</span><ArrowRight/>
+      </a>
+      <button type="button" onClick={onOpenClub}>
+        <strong>Farmers Club</strong><span>Direct off-taker network</span><ArrowRight/>
+      </button>
+    </div>
+    <div className="brief-colophon"><span>5-Pillar Commercial Pathway</span><span>7-Day Member Onboarding →</span></div>
+  </article>;
+}
+
+function CropLinesImprint() {
+  const jump = id => event => {
+    if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target=document.getElementById(id);
+    if(!target) return;
+    event.preventDefault();
+    target.scrollIntoView({block:'start'});
+    target.setAttribute('tabindex','-1');
+    target.focus({preventScroll:true});
+  };
+  return <div className="crop-imprint">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 crop-imprint-inner">
+      <span>HQ: West Tower, Nelson Mandela Square, Sandton</span>
+      <nav aria-label="Explore the homepage">
+        <a href="#growth-ecosystem" onClick={jump('growth-ecosystem')}>5-Pillar Growth Ecosystem <ArrowRight/></a>
+        <a href="#grower-pathways" onClick={jump('grower-pathways')}>Youth, Small-Scale &amp; Urban Farmers <ArrowRight/></a>
+      </nav>
+    </div>
+  </div>;
+}
+function CropLinesAudience({activeSegment, setActiveSegmentId, openApplicationModal}) {
+  return <section className="mc-audiences crop-audiences" id="grower-pathways" aria-labelledby="crop-audiences-title">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="crop-audience-lead">
+        <div>
+          <p className="crop-label">Who We Serve</p>
+          <h2 id="crop-audiences-title">Built for Emerging Agricultural Leaders</h2>
+          <p>Select your grower profile below to inspect tailored training pathways, value-addition deliverables, and direct market linkages.</p>
+        </div>
+        <figure>
+          <img src={harvestPhoto} alt="Fresh produce arranged at Oranjezicht City Farm" loading="lazy" decoding="async"/>
+        </figure>
+      </div>
+      <div className="crop-path-index" role="group" aria-label="Grower profiles">
+        {TARGET_MARKETS.map(({id,badge,title,subtitle}) => {
+          const chosen = id === activeSegment.id;
+          return <button type="button" key={id} aria-pressed={chosen} aria-controls="crop-pathway"
+             onClick={() => setActiveSegmentId(id)}>
+            <span className="crop-path-title">
+              <span className="crop-label">{badge}</span>
+              <strong>{title}</strong>
+            </span>
+            <span className="crop-path-subtitle">{subtitle}</span>
+            <span className="crop-path-action">{chosen ? 'Active Pathway Selected' : 'View Pathway'}<ArrowRight/></span>
+          </button>;
+        })}
+      </div>
+      <article className="crop-path-detail" id="crop-pathway" aria-labelledby="crop-pathway-title">
+        <div className="crop-path-intro">
+          <p className="crop-label">Tailored Commercial Pathway</p>
+          <h3 id="crop-pathway-title" aria-live="polite">{activeSegment.title}</h3>
+          <p>{activeSegment.description}</p>
+          <button type="button" className="crop-path-cta" onClick={() => openApplicationModal({category:activeSegment.formValue})}>
+            Apply as {activeSegment.title.split('&')[0].trim()} <ArrowRight/>
+          </button>
+        </div>
+        <div className="crop-path-pairs">
+          <div className="crop-pair-head" aria-hidden="true"><span>Bottlenecks We Eliminate</span><span>Agrydev Pathway Deliverables</span></div>
+          <ol>
+            {activeSegment.challengesSolved.map((item,i) => <li key={item}>
+              <p><span className="crop-pair-label">Bottlenecks We Eliminate</span>{item}</p>
+              <p><span className="crop-pair-label">Agrydev Pathway Deliverables</span>{activeSegment.deliverables[i]}</p>
+            </li>)}
+          </ol>
+        </div>
+      </article>
+    </div>
+  </section>;
+}
+
+function PillarArticle({p,onApply}) {
+ return <div className="pillar-reading">
+   <div className="pillar-lead">
+      <p className="pillar-kicker">Pillar {p.number} • {p.tagline}</p>
+      <h3>{p.title}</h3>
+      <p className="pillar-overview">{p.overview}</p>
+      <div className="pillar-outcome"><span>Target Commercial Outcome</span><strong>{p.outcome}</strong></div>
+   </div>
+   <div className="pillar-curriculum">
+     <h4>Key Deliverables &amp; Curriculum Modules</h4>
+     <ol>{p.modules.map((m,i)=><li key={m}><span aria-hidden="true">{i+1}</span><span>{m}</span></li>)}</ol>
+     <div className="pillar-apply"><span>Included in Farmers Club &amp; 2027 Cohort</span><button type="button" onClick={onApply}>Apply for Access <ArrowRight/></button></div>
+   </div>
+ </div>;
+}
+function PillarExplorer({items,active,onSelect,onApply}) {
+ const chosen=items[active];
+ const label=(p)=><><span className="pillar-id">{p.number}</span><span className="pillar-heading"><strong>{p.title}</strong><span>{p.tagline}</span></span></>;
+ if(editorialStudy==='C2') return <div className="pillar-folds" aria-label="Growth ecosystem pillars">
+   {items.map((p,i)=><div key={p.number} className="pillar-fold">
+     <h3><button id={'fold-head-'+i} type="button" aria-expanded={i===active} aria-controls={'fold-body-'+i} onClick={()=>onSelect(i)}>
+        {label(p)}<span className="fold-sign" aria-hidden="true">{i===active?'−':'+'}</span>
+     </button></h3>
+     <div id={'fold-body-'+i} role="region" aria-labelledby={'fold-head-'+i} hidden={i!==active}>{i===active&&<PillarArticle p={p} onApply={onApply}/>}</div>
+   </div>)}
+ </div>;
+ return <div className="pillar-spread">
+   <div className="pillar-contents" role="group" aria-label="Growth ecosystem pillars">
+     {items.map((p,i)=><button key={p.number} type="button" aria-pressed={active===i} aria-controls="pillar-detail" onClick={()=>onSelect(i)}>{label(p)}<ArrowRight className="pillar-arrow"/></button>)}
+   </div>
+   <div id="pillar-detail" className="pillar-detail" aria-live="polite" aria-atomic="false">
+      {editorialStudy==='C3'&&<Furrows/>}
+      <PillarArticle p={chosen} onApply={onApply}/>
+   </div>
+ </div>;
+}
 
 // Target Markets Data
 const TARGET_MARKETS = [
@@ -553,9 +535,27 @@ const SUMMIT_PASSES = [
   }
 ];
 
+const pageNames = { home:'Home & Ecosystem', camps:'Youth Agri-Culture Camps', summit:'Agric Youth Culture Development Summit', corporate:'Corporate & ESD' };
+function fromHash() {
+  const id = window.location.hash.slice(2);
+  return Object.hasOwn(pageNames,id) ? id : 'home';
+}
+function Photo({src, alt, variant='', eager=false}) {
+  return <figure className={'mc-photo ' + variant}><img src={src} alt={alt} loading={eager?'eager':'lazy'} decoding="async" fetchPriority={eager?'high':undefined}/></figure>;
+}
+
+const editorialStudy = 'C3';
+// Bootstrap Icons arrow-right (MIT). Inline so previews work offline.
+const ArrowRight = ({className=''}) => <svg aria-hidden="true" focusable="false" width="16" height="16" className={className} viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" d="M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8"/></svg>;
+
+function RouteLink({page, onNavigate, active, children, className='', ...props}) {
+  return <a {...props} href={'#/'+page} aria-current={active?'page':undefined} className={'studio-route '+className}
+    onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented){e.preventDefault();onNavigate(page);}}}>{children}</a>;
+}
+
 export default function App() {
   // Active Top-Level Page View ('home' | 'camps' | 'summit' | 'corporate')
-  const [activePage, setActivePage] = useState('home');
+  const [activePage, setActivePage] = useState(fromHash);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Interactive Section States
@@ -563,130 +563,74 @@ export default function App() {
   const [activePillarIdx, setActivePillarIdx] = useState(0);
   const [activeCampId, setActiveCampId] = useState('hydroponics');
 
-  // Farmers Club & Youth Program Application Modal State
   const [clubModalOpen, setClubModalOpen] = useState(false);
-  const [clubStep, setClubStep] = useState(1);
-  const [clubSubmittedId, setClubSubmittedId] = useState(null);
-  const [clubError, setClubError] = useState('');
-  const [clubForm, setClubForm] = useState({
-    fullName: '',
-    age: '',
-    phone: '',
-    email: '',
-    cityProvince: '',
-    category: 'Agri-Youth / Aspiring Founder',
-    programTrack: '2027 Agric Youth Culture Development Program (Closes 6 Jan 2027)',
-    stage: 'Ideation / Pre-Launch',
-    landAccess: 'Yes — Urban Backyard / Rooftop',
-    growingSize: '',
-    priorities: ['Practical Agri-Skills & Agronomy Training', 'Commercial Off-Taker & Market Linkages'],
-    bottleneck: '',
-    popiaConsent: false
-  });
-
-  // Corporate & ESD Partnership Briefing Modal State
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
-  const [partnerSubmittedRef, setPartnerSubmittedRef] = useState(null);
-  const [partnerError, setPartnerError] = useState('');
-  const [partnerForm, setPartnerForm] = useState({
-    organization: '',
-    contactName: '',
-    roleTitle: '',
-    email: '',
-    phone: '',
-    partnershipType: 'ESD Cohort Sponsorship',
-    cohortScale: '25 – 50 Youth / Emerging Growers',
-    meetingFormat: 'West Tower, Nelson Mandela Square (Sandton HQ)',
-    notes: ''
-  });
+  const [inquiry, setInquiry] = useState('');
 
-  // Load Plus Jakarta Sans & Inter fonts
   useEffect(() => {
-    const link = document.createElement('link');
-    link.href =
-      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
-    return () => {
-      document.head.removeChild(link);
+    const sync = () => {
+      setActivePage(fromHash());
+      setMobileMenuOpen(false);
+      window.scrollTo(0,0);
+      requestAnimationFrame(() => document.querySelector('main h1')?.focus({preventScroll:true}));
     };
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
   }, []);
-
+  useEffect(() => {document.title = 'AGRYDEV | '+pageNames[activePage];}, [activePage]);
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      if (clubModalOpen) setClubModalOpen(false);
+      if (partnerModalOpen) setPartnerModalOpen(false);
+      if (mobileMenuOpen) { setMobileMenuOpen(false); document.getElementById('mc-nav-toggle')?.focus(); }
+    };
+    document.addEventListener('keydown',onKey);
+    return () => document.removeEventListener('keydown',onKey);
+  }, [mobileMenuOpen, clubModalOpen, partnerModalOpen]);
+  useEffect(() => {
+    if (!clubModalOpen && !partnerModalOpen) return;
+    const dialog = document.querySelector('.mc-dialog');
+    const previous = document.activeElement;
+    const list = () => [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]')].filter(el=>el.getClientRects().length);
+    const focusable = list();
+    focusable[0]?.focus();
+    const bodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const trap = e => {
+      if (e.key !== 'Tab') return;
+      const xs=list(),first=xs[0],last=xs.at(-1);
+      if (!first) return;
+      if (e.shiftKey && (document.activeElement===first || !dialog.contains(document.activeElement))) {e.preventDefault();last.focus();}
+      else if (!e.shiftKey && (document.activeElement===last || !dialog.contains(document.activeElement))) {e.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',trap);
+    return () => {document.removeEventListener('keydown',trap);document.body.style.overflow=bodyOverflow;previous?.focus({preventScroll:true});};
+  }, [clubModalOpen, partnerModalOpen]);
   const navigateToPage = (pageId) => {
+    if (!Object.hasOwn(pageNames,pageId)) return;
     setActivePage(pageId);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.location.hash !== '#/'+pageId) window.location.hash = '/'+pageId;
+    else window.scrollTo(0,0);
   };
 
-  const openApplicationModal = ({ category = null, programTrack = null } = {}) => {
-    setClubForm((prev) => ({
-      ...prev,
-      category: category || prev.category,
-      programTrack: programTrack || prev.programTrack
-    }));
-    setClubStep(1);
-    setClubSubmittedId(null);
-    setClubError('');
+  const openApplicationModal = ({ category, programTrack } = {}) => {
+    setInquiry(programTrack || category || 'Farmers Club and Agri Youth Culture Development');
+    setPartnerModalOpen(false);
     setClubModalOpen(true);
     setMobileMenuOpen(false);
   };
 
-  const openPartnershipModal = (preselectedType = null) => {
-    if (preselectedType) {
-      setPartnerForm((prev) => ({ ...prev, partnershipType: preselectedType }));
-    }
-    setPartnerSubmittedRef(null);
-    setPartnerError('');
+  const openPartnershipModal = (type = null) => {
+    setInquiry(type || 'Corporate & ESD partnership');
+    setClubModalOpen(false);
     setPartnerModalOpen(true);
     setMobileMenuOpen(false);
   };
 
-  const togglePriority = (priority) => {
-    setClubForm((prev) => {
-      const exists = prev.priorities.includes(priority);
-      if (exists) {
-        return { ...prev, priorities: prev.priorities.filter((p) => p !== priority) };
-      }
-      if (prev.priorities.length >= 3) {
-        return { ...prev, priorities: [...prev.priorities.slice(1), priority] };
-      }
-      return { ...prev, priorities: [...prev.priorities, priority] };
-    });
-  };
-
-  const handleClubNextStep = () => {
-    if (!clubForm.fullName.trim() || !clubForm.phone.trim() || !clubForm.email.trim()) {
-      setClubError('Please enter your full name, mobile/WhatsApp number, and email address.');
-      return;
-    }
-    setClubError('');
-    setClubStep(2);
-  };
-
-  const handleClubSubmit = (e) => {
-    e.preventDefault();
-    if (!clubForm.popiaConsent) {
-      setClubError('Please confirm the POPIA consent & commercial code declaration to complete your registration.');
-      return;
-    }
-    setClubError('');
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    setClubSubmittedId(`AGD-2027-${randomCode}`);
-  };
-
-  const handlePartnerSubmit = (e) => {
-    e.preventDefault();
-    if (!partnerForm.contactName.trim() || !partnerForm.organization.trim() || !partnerForm.email.trim()) {
-      setPartnerError('Please complete your organization name, contact person, and corporate email.');
-      return;
-    }
-    setPartnerError('');
-    const randomCode = Math.floor(100 + Math.random() * 900);
-    setPartnerSubmittedRef(`ESD-SDN-${randomCode}`);
-  };
-
   const activeSegment = TARGET_MARKETS.find((m) => m.id === activeSegmentId) || TARGET_MARKETS[0];
-  const activePillar = ECOSYSTEM_PILLARS[activePillarIdx];
+
   const activeCamp = CAMP_TRACKS.find((c) => c.id === activeCampId) || CAMP_TRACKS[0];
 
   const NAV_TABS = [
@@ -699,8 +643,9 @@ export default function App() {
   return (
     <div
       style={{ fontFamily: "'Inter', sans-serif", backgroundColor: '#F7F9F8', color: '#1E242B' }}
-      className="min-h-screen flex flex-col antialiased selection:bg-[#7CE35B] selection:text-[#0F3D2E]"
+      className="mc-root concept-2 studio-c study-c3 crop-r2 crop-edition ce-fieldframe min-h-screen flex flex-col antialiased selection:bg-[#7CE35B] selection:text-[#0F3D2E]"
     >
+      <a href="#main-content" className="mc-skip" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>Skip to content</a>
       {/* TOP ANNOUNCEMENT RIBBON (2027 COHORT URGENCY) */}
       <div className="bg-[#0F3D2E] text-white text-xs py-2 px-4 border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -720,7 +665,7 @@ export default function App() {
                 programTrack: '2027 Agric Youth Culture Development Program (Closes 6 Jan 2027)'
               })
             }
-            className="text-[#7CE35B] hover:text-white font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            className="studio-register text-[#7CE35B] hover:text-white font-extrabold inline-flex items-center gap-1 cursor-pointer"
           >
             Register Now <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -731,21 +676,21 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#0F3D2E]/10 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           {/* Left: Agrydev Custom Monogram & Wordmark */}
-          <button
-            onClick={() => navigateToPage('home')}
+          <RouteLink
+            page={'home'} onNavigate={navigateToPage}
             className="focus:outline-none cursor-pointer shrink-0"
           >
             <AgrydevLogo variant="light" showTagline={true} />
-          </button>
+          </RouteLink>
 
           {/* Center: Interactive Multi-Page View Tabs */}
-          <nav className="hidden xl:flex items-center gap-1.5 bg-[#F7F9F8] p-1.5 rounded-2xl border border-[#0F3D2E]/10">
+          <nav aria-label="Main navigation" className="hidden xl:flex items-center gap-1.5 bg-[#F7F9F8] p-1.5 rounded-2xl border border-[#0F3D2E]/10">
             {NAV_TABS.map((tab) => {
               const isActive = activePage === tab.id;
               return (
-                <button
+                <RouteLink
                   key={tab.id}
-                  onClick={() => navigateToPage(tab.id)}
+                  page={tab.id} onNavigate={navigateToPage} active={isActive}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                     isActive
                       ? 'bg-[#0F3D2E] text-white shadow-sm'
@@ -764,7 +709,7 @@ export default function App() {
                       {tab.badge}
                     </span>
                   )}
-                </button>
+                </RouteLink>
               );
             })}
           </nav>
@@ -792,7 +737,7 @@ export default function App() {
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="xl:hidden p-2.5 rounded-xl text-[#0F3D2E] bg-[#F7F9F8] border border-[#0F3D2E]/10 hover:bg-[#7CE35B]/20 transition-colors cursor-pointer"
-            aria-label="Toggle Navigation"
+            id="mc-nav-toggle" aria-expanded={mobileMenuOpen} aria-label="Toggle Navigation"
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -805,9 +750,9 @@ export default function App() {
               {NAV_TABS.map((tab) => {
                 const isActive = activePage === tab.id;
                 return (
-                  <button
+                  <RouteLink
                     key={tab.id}
-                    onClick={() => navigateToPage(tab.id)}
+                    page={tab.id} onNavigate={navigateToPage} active={isActive}
                     className={`w-full text-left py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-between transition-all ${
                       isActive
                         ? 'bg-[#0F3D2E] text-white'
@@ -820,7 +765,7 @@ export default function App() {
                         {tab.badge}
                       </span>
                     )}
-                  </button>
+                  </RouteLink>
                 );
               })}
             </div>
@@ -846,39 +791,12 @@ export default function App() {
       {/* VIEW 1: HOME & ECOSYSTEM (FULL BRIGHT LANDING PAGE EXPERIENCE)        */}
       {/* ===================================================================== */}
       {activePage === 'home' && (
-        <main className="flex-1">
-          {/* 1. BRIGHT, ENERGETIC HERO SECTION */}
-          <section className="relative bg-gradient-to-br from-[#F7F9F8] via-[#FFFFFF] to-[#EAF9E4] overflow-hidden border-b border-[#0F3D2E]/10">
-            {/* Subtle Geometric Vector Background Pattern (Crop Rows + Rising Architecture) */}
-            <div className="absolute inset-0 pointer-events-none opacity-45">
-              <svg
-                className="w-full h-full"
-                viewBox="0 0 1440 800"
-                fill="none"
-                preserveAspectRatio="xMidYMid slice"
-              >
-                <path d="M980 -60L1320 840" stroke="#7CE35B" strokeWidth="2.5" strokeOpacity="0.4" />
-                <path d="M1040 -60L1380 840" stroke="#0F3D2E" strokeWidth="1" strokeOpacity="0.12" />
-                <path d="M1180 -60L840 840" stroke="#C86D44" strokeWidth="1.5" strokeOpacity="0.25" />
-                <path
-                  d="M-80 680C320 560 760 520 1520 500"
-                  stroke="#7CE35B"
-                  strokeWidth="2"
-                  strokeOpacity="0.35"
-                />
-                <path
-                  d="M-80 730C340 600 780 560 1520 545"
-                  stroke="#0F3D2E"
-                  strokeWidth="1"
-                  strokeOpacity="0.1"
-                />
-              </svg>
-            </div>
-
+        <main id="main-content" tabIndex={-1} className="flex-1 mc-home">
+          <section className="mc-home-hero">
             <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-16 lg:pb-20">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <div className="mc-hero-grid grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                 {/* Left Column */}
-                <div className="lg:col-span-7 space-y-6">
+                <div className="mc-hero-copy lg:col-span-7 space-y-6">
                   <div className="inline-flex flex-wrap items-center gap-2 px-4 py-2 rounded-full bg-[#0F3D2E] text-white text-xs font-extrabold tracking-wider uppercase shadow-sm">
                     <Sparkles className="w-3.5 h-3.5 text-[#7CE35B]" />
                     <span>AGRI YOUTH CULTURE DEVELOPMENT • 2027 COHORT OPEN</span>
@@ -887,7 +805,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <h1
+                  <h1 tabIndex={-1}
                     style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                     className="text-4xl sm:text-5xl lg:text-[58px] font-extrabold tracking-tight text-[#0F3D2E] leading-[1.06]"
                   >
@@ -908,20 +826,20 @@ export default function App() {
                     <button
                       onClick={() => openApplicationModal()}
                       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      className="px-7 py-4 rounded-2xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-base shadow-lg shadow-[#7CE35B]/30 hover:brightness-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="studio-main-action px-7 py-4 rounded-2xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-base shadow-lg shadow-[#7CE35B]/30 hover:brightness-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       Apply for Farmers Club
                       <ArrowRight className="w-5 h-5" />
                     </button>
 
-                    <button
-                      onClick={() => navigateToPage('camps')}
+                    <RouteLink
+                      page={'camps'} onNavigate={navigateToPage}
                       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      className="px-7 py-4 rounded-2xl bg-[#0F3D2E] text-white font-bold text-base shadow-md hover:brightness-110 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="studio-secondary-action px-7 py-4 rounded-2xl bg-[#0F3D2E] text-white font-bold text-base shadow-md hover:brightness-110 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       Explore 2027 Camps &amp; Summit
-                      <Compass className="w-5 h-5 text-[#7CE35B]" />
-                    </button>
+                      <ArrowRight className="w-4 h-4" />
+                    </RouteLink>
                   </div>
 
                   {/* Quick Highlight Badges */}
@@ -941,39 +859,27 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Right Column: Bright Custom Agritech Hero Card */}
-                <div className="lg:col-span-5">
-                  <HeroAgritechIllustration
+                <Photo variant="mc-hero-photo" src={wideField} alt="Farm country near Clarens in the Free State, South Africa" eager/>
+                <FieldframeEdge/>
+              </div>
+              <div className="mc-intake-spread">
+                <figure className="intake-photo">
+                  <img src={fieldWalk} alt="A farmer seen from behind walking across a South African field" loading="lazy" decoding="async"/>
+                  <figcaption>A farmer walking across a South African field</figcaption>
+                </figure>
+                <HeroAgritechIllustration
                     onOpenCamp={() => navigateToPage('camps')}
                     onOpenClub={() => openApplicationModal()}
-                  />
-                </div>
+                />
               </div>
             </div>
 
             {/* Bright Sandton-to-Soil Trust Strip */}
-            <div className="bg-white/90 border-t border-[#0F3D2E]/10">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-center lg:justify-between gap-y-2 gap-x-6 text-xs sm:text-sm font-semibold text-[#0F3D2E]">
-                <span className="inline-flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[#C86D44] shrink-0" />
-                  HQ: West Tower, Nelson Mandela Square, Sandton
-                </span>
-                <span className="hidden sm:inline text-[#0F3D2E]/20">•</span>
-                <span className="inline-flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#0F3D2E] shrink-0" />
-                  5-Pillar Growth Ecosystem
-                </span>
-                <span className="hidden sm:inline text-[#0F3D2E]/20">•</span>
-                <span className="inline-flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#0F3D2E] shrink-0" />
-                  Youth, Small-Scale &amp; Urban Farmers
-                </span>
-              </div>
-            </div>
+            <CropLinesImprint/>
           </section>
 
           {/* FEATURED SPOTLIGHT BANNER: 2027 CAMPS & DEVELOPMENT SUMMIT */}
-          <section className="py-14 bg-white border-b border-[#0F3D2E]/10">
+          <section className="mc-programmes py-14 bg-white border-b border-[#0F3D2E]/10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                 <div>
@@ -995,7 +901,8 @@ export default function App() {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Spotlight Card 1: Youth Agri-Culture Camps */}
-                <div className="rounded-3xl bg-gradient-to-br from-[#F1FBE9] to-[#FFFFFF] border-2 border-[#7CE35B] p-7 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-xl transition-all">
+                <div className="mc-programme-card rounded-3xl bg-gradient-to-br from-[#F1FBE9] to-[#FFFFFF] border-2 border-[#7CE35B] p-7 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-xl transition-all">
+                  <Photo variant="mc-programme-photo" src={greenhousePhoto} alt="Plants inside a greenhouse in Cape Town"/>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <span className="px-3 py-1 rounded-full bg-[#0F3D2E] text-[#7CE35B] text-xs font-extrabold uppercase tracking-wider">
@@ -1019,14 +926,14 @@ export default function App() {
                   </div>
 
                   <div className="pt-4 border-t border-[#0F3D2E]/10 flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      onClick={() => navigateToPage('camps')}
+                    <RouteLink
+                      page={'camps'} onNavigate={navigateToPage}
                       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                       className="px-5 py-3 rounded-xl bg-[#0F3D2E] text-white font-bold text-sm hover:brightness-110 transition-all inline-flex items-center gap-2 cursor-pointer"
                     >
                       Explore Camp Tracks
                       <ArrowRight className="w-4 h-4 text-[#7CE35B]" />
-                    </button>
+                    </RouteLink>
                     <button
                       onClick={() =>
                         openApplicationModal({
@@ -1041,7 +948,8 @@ export default function App() {
                 </div>
 
                 {/* Spotlight Card 2: Agric Youth Culture Development Summit */}
-                <div className="rounded-3xl bg-gradient-to-br from-[#FDF5F0] to-[#FFFFFF] border-2 border-[#C86D44]/50 p-7 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-xl transition-all">
+                <div className="mc-programme-card rounded-3xl bg-gradient-to-br from-[#FDF5F0] to-[#FFFFFF] border-2 border-[#C86D44]/50 p-7 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-xl transition-all">
+                  <Photo variant="mc-programme-photo" src={marketCrates} alt="Agricultural fields near Clarens in the Free State"/>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <span className="px-3 py-1 rounded-full bg-[#C86D44] text-white text-xs font-extrabold uppercase tracking-wider">
@@ -1065,14 +973,14 @@ export default function App() {
                   </div>
 
                   <div className="pt-4 border-t border-[#0F3D2E]/10 flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      onClick={() => navigateToPage('summit')}
+                    <RouteLink
+                      page={'summit'} onNavigate={navigateToPage}
                       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                       className="px-5 py-3 rounded-xl bg-[#C86D44] text-white font-bold text-sm hover:brightness-95 transition-all inline-flex items-center gap-2 cursor-pointer"
                     >
                       View Summit Agenda &amp; Passes
                       <ArrowRight className="w-4 h-4" />
-                    </button>
+                    </RouteLink>
                     <button
                       onClick={() =>
                         openApplicationModal({
@@ -1090,157 +998,10 @@ export default function App() {
           </section>
 
           {/* 2. INTERACTIVE TARGET MARKET SELECTOR ('WHO WE SERVE') */}
-          <section className="py-20 bg-[#F7F9F8]">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="max-w-3xl">
-                <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#0F3D2E]">
-                  <span className="w-8 h-[3px] bg-[#7CE35B]" />
-                  Who We Serve
-                </div>
-                <h2
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                  className="text-3xl sm:text-4xl font-extrabold text-[#0F3D2E] mt-3 tracking-tight"
-                >
-                  Built for Emerging Agricultural Leaders
-                </h2>
-                <p className="text-base sm:text-lg text-[#1E242B]/80 mt-2.5">
-                  Select your grower profile below to inspect tailored training pathways,
-                  value-addition deliverables, and direct market linkages.
-                </p>
-              </div>
-
-              {/* Segment Selector Tabs */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-10">
-                {TARGET_MARKETS.map((segment) => {
-                  const IconComponent = segment.icon;
-                  const isSelected = segment.id === activeSegmentId;
-                  return (
-                    <button
-                      key={segment.id}
-                      onClick={() => setActiveSegmentId(segment.id)}
-                      className={`p-6 rounded-2xl text-left transition-all border-2 cursor-pointer flex flex-col justify-between ${
-                        isSelected
-                          ? 'bg-white border-[#0F3D2E] shadow-xl ring-4 ring-[#7CE35B]/25'
-                          : 'bg-white/75 border-[#0F3D2E]/10 hover:border-[#0F3D2E]/35'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <span
-                            className={`text-[11px] font-extrabold tracking-wider uppercase px-2.5 py-1 rounded-md ${
-                              isSelected
-                                ? 'bg-[#7CE35B] text-[#0F3D2E]'
-                                : 'bg-[#F7F9F8] text-[#0F3D2E]'
-                            }`}
-                          >
-                            {segment.badge}
-                          </span>
-                          <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                              isSelected
-                                ? 'bg-[#0F3D2E] text-[#7CE35B]'
-                                : 'bg-[#F7F9F8] text-[#0F3D2E]'
-                            }`}
-                          >
-                            <IconComponent className="w-5 h-5" />
-                          </div>
-                        </div>
-                        <h3
-                          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                          className="text-xl font-extrabold text-[#0F3D2E] leading-snug"
-                        >
-                          {segment.title}
-                        </h3>
-                        <p className="text-sm mt-2 leading-relaxed text-[#1E242B]/75">
-                          {segment.subtitle}
-                        </p>
-                      </div>
-
-                      <div className="mt-5 pt-3 border-t border-[#0F3D2E]/10 text-xs font-extrabold uppercase tracking-wider flex items-center justify-between text-[#0F3D2E]">
-                        <span>{isSelected ? 'Active Pathway Selected' : 'View Pathway'}</span>
-                        <ChevronRight className="w-4 h-4 text-[#C86D44]" />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Dynamic Segment Deep-Dive Card */}
-              <div className="mt-6 rounded-3xl bg-white border border-[#0F3D2E]/12 p-6 sm:p-10 shadow-sm">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                  <div className="lg:col-span-5 space-y-4">
-                    <span className="inline-block text-xs font-extrabold uppercase tracking-widest text-[#C86D44]">
-                      Tailored Commercial Pathway
-                    </span>
-                    <h3
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E]"
-                    >
-                      {activeSegment.title}
-                    </h3>
-                    <p className="text-base text-[#1E242B]/85 leading-relaxed">
-                      {activeSegment.description}
-                    </p>
-                    <div className="pt-2">
-                      <button
-                        onClick={() => openApplicationModal({ category: activeSegment.formValue })}
-                        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                        className="px-6 py-3.5 rounded-xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-sm shadow-sm hover:brightness-95 transition-all inline-flex items-center gap-2 cursor-pointer"
-                      >
-                        Apply as {activeSegment.title.split('&')[0].trim()}
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div className="bg-[#FDF8F5] rounded-2xl p-6 border border-[#C86D44]/25">
-                      <h4
-                        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                        className="text-xs font-extrabold uppercase tracking-wider text-[#C86D44] mb-4"
-                      >
-                        Bottlenecks We Eliminate
-                      </h4>
-                      <ul className="space-y-3">
-                        {activeSegment.challengesSolved.map((item, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2.5 text-sm text-[#1E242B]/85"
-                          >
-                            <span className="w-2 h-2 rounded-full bg-[#C86D44] mt-1.5 shrink-0" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="bg-[#F3FBF0] rounded-2xl p-6 border border-[#7CE35B]/50">
-                      <h4
-                        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                        className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E] mb-4"
-                      >
-                        Agrydev Pathway Deliverables
-                      </h4>
-                      <ul className="space-y-3">
-                        {activeSegment.deliverables.map((item, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2.5 text-sm text-[#1E242B]/90 font-medium"
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-[#0F3D2E] fill-[#7CE35B] mt-0.5 shrink-0" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+          <CropLinesAudience {...{activeSegment, setActiveSegmentId, openApplicationModal}}/>
 
           {/* 3. INTERACTIVE 5-PILLAR GROWTH ECOSYSTEM EXPLORER */}
-          <section className="py-20 bg-white border-t border-[#0F3D2E]/10">
+          <section id="growth-ecosystem" className="mc-ecosystem py-20 bg-white border-t border-[#0F3D2E]/10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
                 <div className="max-w-2xl">
@@ -1261,132 +1022,14 @@ export default function App() {
                 </p>
               </div>
 
-              {/* 5-Pillar Interactive Selector Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                {ECOSYSTEM_PILLARS.map((pillar, idx) => {
-                  const Icon = pillar.icon;
-                  const isSelected = idx === activePillarIdx;
-                  return (
-                    <button
-                      key={pillar.number}
-                      onClick={() => setActivePillarIdx(idx)}
-                      className={`p-5 rounded-2xl text-left transition-all border-2 cursor-pointer flex flex-col justify-between ${
-                        isSelected
-                          ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white shadow-lg -translate-y-0.5'
-                          : 'bg-[#F7F9F8] border-transparent hover:border-[#0F3D2E]/30 text-[#1E242B]'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <span
-                            style={{
-                              fontFamily: "'Plus Jakarta Sans', sans-serif",
-                              backgroundColor: isSelected ? '#7CE35B' : pillar.badgeBg,
-                              color: isSelected ? '#0F3D2E' : pillar.badgeText
-                            }}
-                            className="text-xs font-extrabold px-2.5 py-0.5 rounded-md"
-                          >
-                            {pillar.number}
-                          </span>
-                          <Icon
-                            className={`w-5 h-5 ${
-                              isSelected ? 'text-[#7CE35B]' : 'text-[#0F3D2E]'
-                            }`}
-                          />
-                        </div>
-                        <h3
-                          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                          className={`text-base font-extrabold leading-snug ${
-                            isSelected ? 'text-white' : 'text-[#0F3D2E]'
-                          }`}
-                        >
-                          {pillar.title}
-                        </h3>
-                      </div>
-                      <p
-                        className={`text-xs mt-3 font-medium ${
-                          isSelected ? 'text-[#B8D4C8]' : 'text-[#1E242B]/70'
-                        }`}
-                      >
-                        {pillar.tagline}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Active Pillar Detailed Inspection Panel */}
-              <div className="mt-6 rounded-3xl bg-[#F7F9F8] border border-[#0F3D2E]/12 p-6 sm:p-10">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                  <div className="lg:col-span-6 space-y-4">
-                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7CE35B]/30 text-[#0F3D2E] text-xs font-extrabold uppercase tracking-wider">
-                      Pillar {activePillar.number} • {activePillar.tagline}
-                    </span>
-                    <h3
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E]"
-                    >
-                      {activePillar.title}
-                    </h3>
-                    <p className="text-base text-[#1E242B]/85 leading-relaxed">
-                      {activePillar.overview}
-                    </p>
-
-                    <div className="pt-2">
-                      <div className="inline-flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-xs">
-                        <Award className="w-5 h-5 text-[#C86D44] shrink-0" />
-                        <div>
-                          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#1E242B]/60">
-                            Target Commercial Outcome
-                          </span>
-                          <span className="text-sm font-extrabold text-[#0F3D2E]">
-                            {activePillar.outcome}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-6 bg-white rounded-2xl p-6 sm:p-7 border border-[#0F3D2E]/10 shadow-xs">
-                    <h4
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E] mb-4"
-                    >
-                      Key Deliverables &amp; Curriculum Modules
-                    </h4>
-                    <div className="space-y-3">
-                      {activePillar.modules.map((mod, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start gap-3 p-3.5 rounded-xl bg-[#F7F9F8] border border-[#0F3D2E]/8"
-                        >
-                          <div className="w-6 h-6 rounded-lg bg-[#0F3D2E] text-[#7CE35B] font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                            {idx + 1}
-                          </div>
-                          <p className="text-sm font-medium text-[#1E242B] leading-snug">{mod}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-5 pt-4 border-t border-[#0F3D2E]/10 flex items-center justify-between">
-                      <span className="text-xs font-medium text-[#1E242B]/70">
-                        Included in Farmers Club &amp; 2027 Cohort
-                      </span>
-                      <button
-                        onClick={() => openApplicationModal()}
-                        className="text-xs font-extrabold text-[#0F3D2E] hover:text-[#C86D44] inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        Apply for Access <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PillarExplorer items={ECOSYSTEM_PILLARS} active={activePillarIdx} onSelect={setActivePillarIdx} onApply={()=>openApplicationModal()}/>
             </div>
           </section>
 
           {/* 6. CORPORATE & ESD PARTNERSHIP CALLOUT STRIP */}
-          <section className="py-16 bg-[#0F3D2E] text-white">
+          <section className="mc-partner-band py-16 bg-[#0F3D2E] text-white">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+              <Photo src={partnerPhoto} alt="A farmer walking across a South African field"/>
               <div className="max-w-2xl space-y-3">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#7CE35B]">
                   Corporate ESD • Municipalities • DFIs • Agritech Sponsors
@@ -1407,17 +1050,17 @@ export default function App() {
                 <button
                   onClick={() => openPartnershipModal()}
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                  className="px-6 py-4 rounded-xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-sm hover:brightness-95 transition-all inline-flex items-center gap-2 cursor-pointer"
+                  className="studio-inverse-action px-6 py-4 rounded-xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-sm hover:brightness-95 transition-all inline-flex items-center gap-2 cursor-pointer"
                 >
                   Schedule Sandton Briefing
                   <ArrowRight className="w-4 h-4" />
                 </button>
-                <button
-                  onClick={() => navigateToPage('corporate')}
-                  className="px-6 py-4 rounded-xl border border-white/25 text-white font-bold text-sm hover:bg-white/10 transition-all cursor-pointer"
+                <RouteLink
+                  page={'corporate'} onNavigate={navigateToPage}
+                  className="studio-inverse-link px-6 py-4 rounded-xl border border-white/25 text-white font-bold text-sm hover:bg-white/10 transition-all cursor-pointer"
                 >
                   Explore ESD Models
-                </button>
+                </RouteLink>
               </div>
             </div>
           </section>
@@ -1428,9 +1071,9 @@ export default function App() {
       {/* VIEW 2: YOUTH AGRI-CULTURE CAMPS (DEDICATED INTERACTIVE PAGE)         */}
       {/* ===================================================================== */}
       {activePage === 'camps' && (
-        <main className="flex-1">
+        <main id="main-content" tabIndex={-1} className="flex-1 mc-camps">
           {/* Bright Camp Hero */}
-          <section className="bg-gradient-to-br from-[#EAF9E4] via-[#FFFFFF] to-[#FDF4EE] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
+          <section className="mc-inner-hero mc-camps-hero bg-gradient-to-br from-[#EAF9E4] via-[#FFFFFF] to-[#FDF4EE] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                 <div className="lg:col-span-7 space-y-5">
@@ -1438,7 +1081,7 @@ export default function App() {
                     <Tent className="w-3.5 h-3.5" />
                     <span>2027 Cohort Registrations Open • Closing: 6 January 2027</span>
                   </div>
-                  <h1
+                  <h1 tabIndex={-1}
                     style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                     className="text-4xl sm:text-5xl font-extrabold text-[#0F3D2E] tracking-tight leading-tight"
                   >
@@ -1473,6 +1116,7 @@ export default function App() {
 
                 {/* Program 2027 Urgency & Highlight Card */}
                 <div className="lg:col-span-5">
+                  <Photo src={greenhousePhoto} alt="Plants inside a greenhouse in Cape Town" eager/>
                   <div className="rounded-3xl bg-[#0F3D2E] text-white p-7 shadow-xl border-2 border-[#7CE35B]">
                     <div className="flex items-center justify-between pb-4 border-b border-white/15">
                       <span className="text-xs font-extrabold uppercase tracking-widest text-[#7CE35B]">
@@ -1669,16 +1313,17 @@ export default function App() {
       {/* VIEW 3: AGRIC YOUTH CULTURE DEVELOPMENT SUMMIT (DEDICATED PAGE)       */}
       {/* ===================================================================== */}
       {activePage === 'summit' && (
-        <main className="flex-1">
+        <main id="main-content" tabIndex={-1} className="flex-1 mc-summit">
           {/* Summit Hero */}
-          <section className="bg-gradient-to-br from-[#FFFFFF] via-[#F7F9F8] to-[#FCEEE7] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
+          <section className="mc-inner-hero mc-summit-hero bg-gradient-to-br from-[#FFFFFF] via-[#F7F9F8] to-[#FCEEE7] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <Photo src={marketCrates} alt="Agricultural fields near Clarens in the Free State" eager/>
               <div className="max-w-3xl space-y-5">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#C86D44] text-white text-xs font-extrabold uppercase tracking-wider">
                   <Mic2 className="w-3.5 h-3.5" />
                   <span>Flagship Annual Gathering • Sandton, Johannesburg</span>
                 </div>
-                <h1
+                <h1 tabIndex={-1}
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                   className="text-4xl sm:text-5xl font-extrabold text-[#0F3D2E] tracking-tight leading-tight"
                 >
@@ -1839,15 +1484,16 @@ export default function App() {
       {/* VIEW 4: CORPORATE & ESD PARTNERSHIPS (DEDICATED INSTITUTIONAL PAGE)   */}
       {/* ===================================================================== */}
       {activePage === 'corporate' && (
-        <main className="flex-1">
-          <section className="bg-[#0F3D2E] text-white py-16 lg:py-20">
+        <main id="main-content" tabIndex={-1} className="flex-1 mc-corporate">
+          <section className="mc-inner-hero mc-corporate-hero bg-[#0F3D2E] text-white py-16 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <Photo src={harvestPhoto} alt="Fresh produce arranged at Oranjezicht City Farm" eager/>
               <div className="max-w-3xl space-y-5">
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-[#7CE35B] text-xs font-extrabold uppercase tracking-wider">
                   <Building2 className="w-3.5 h-3.5" />
                   West Tower, Nelson Mandela Square, Sandton
                 </span>
-                <h1
+                <h1 tabIndex={-1}
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                   className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight"
                 >
@@ -1970,6 +1616,11 @@ export default function App() {
       {/* ===================================================================== */}
       {/* CORPORATE FOOTER                                                      */}
       {/* ===================================================================== */}
+      <details className="mc-credits">
+        <summary>Photo credits</summary>
+        <p>Illustrative photographs taken in South Africa. The people and places shown are not represented as affiliated with AGRYDEV. Images are resized and shown in layout crops.</p>
+        <ul>{photoCredits.map(({title,source,Artist,LicenseShortName,LicenseUrl}) => <li key={source}><a href={source} target="_blank" rel="noopener noreferrer">{title}</a><span> · {Artist} · </span><a href={LicenseUrl} target="_blank" rel="noopener noreferrer">{LicenseShortName}</a></li>)}</ul>
+      </details>
       <footer className="bg-[#0F3D2E] text-white border-t border-white/10 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
@@ -2007,36 +1658,36 @@ export default function App() {
               </h4>
               <ul className="space-y-2.5 text-sm text-[#D1DFD9]">
                 <li>
-                  <button
-                    onClick={() => navigateToPage('home')}
+                  <RouteLink
+                    page={'home'} onNavigate={navigateToPage}
                     className="hover:text-[#7CE35B] transition-colors cursor-pointer"
                   >
                     Home &amp; 5-Pillar Ecosystem
-                  </button>
+                  </RouteLink>
                 </li>
                 <li>
-                  <button
-                    onClick={() => navigateToPage('camps')}
+                  <RouteLink
+                    page={'camps'} onNavigate={navigateToPage}
                     className="hover:text-[#7CE35B] transition-colors cursor-pointer"
                   >
                     Youth Agri-Culture Camps (2027)
-                  </button>
+                  </RouteLink>
                 </li>
                 <li>
-                  <button
-                    onClick={() => navigateToPage('summit')}
+                  <RouteLink
+                    page={'summit'} onNavigate={navigateToPage}
                     className="hover:text-[#7CE35B] transition-colors cursor-pointer"
                   >
                     Agric Youth Culture Development Summit
-                  </button>
+                  </RouteLink>
                 </li>
                 <li>
-                  <button
-                    onClick={() => navigateToPage('corporate')}
+                  <RouteLink
+                    page={'corporate'} onNavigate={navigateToPage}
                     className="hover:text-[#7CE35B] transition-colors cursor-pointer"
                   >
                     Corporate ESD &amp; DFI Partnerships
-                  </button>
+                  </RouteLink>
                 </li>
                 <li>
                   <button
@@ -2119,659 +1770,13 @@ export default function App() {
       {/* ===================================================================== */}
       {/* MODAL 1: AGRYDEV FARMERS CLUB & YOUTH PROGRAM APPLICATION MODAL       */}
       {/* ===================================================================== */}
-      {clubModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-2xl rounded-3xl bg-white shadow-2xl border border-[#0F3D2E]/15 overflow-hidden my-8">
-            <div className="bg-[#0F3D2E] px-6 py-5 text-white flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#7CE35B]">
-                  2027 Intake • Closing Date: 6 January 2027
-                </span>
-                <h3
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                  className="text-xl font-extrabold text-white mt-0.5"
-                >
-                  Agrydev Farmers Club &amp; Youth Program Application
-                </h3>
-              </div>
-              <button
-                onClick={() => setClubModalOpen(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 sm:p-8 max-h-[82vh] overflow-y-auto">
-              {clubSubmittedId ? (
-                /* DIGITAL MEMBERSHIP & APPLICATION RECEIPT + 4-STAGE 7-DAY ONBOARDING */
-                <div className="space-y-6">
-                  <div className="rounded-2xl bg-gradient-to-br from-[#0F3D2E] to-[#15523E] text-white p-6 border-2 border-[#7CE35B] shadow-lg">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/15">
-                      <AgrydevLogo variant="dark" showTagline={false} />
-                      <span className="px-3 py-1 rounded-full bg-[#7CE35B] text-[#0F3D2E] text-xs font-extrabold tracking-wider uppercase">
-                        Official Receipt
-                      </span>
-                    </div>
-
-                    <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <span className="text-[11px] uppercase tracking-wider text-[#B6D1C5] block">
-                          Applicant Name
-                        </span>
-                        <span className="text-lg font-extrabold text-white">
-                          {clubForm.fullName}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] uppercase tracking-wider text-[#B6D1C5] block">
-                          Unique Reference Code
-                        </span>
-                        <span
-                          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                          className="text-lg font-extrabold text-[#7CE35B]"
-                        >
-                          {clubSubmittedId}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] uppercase tracking-wider text-[#B6D1C5] block">
-                          Program Track
-                        </span>
-                        <span className="text-xs font-bold text-white">
-                          {clubForm.programTrack}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] uppercase tracking-wider text-[#B6D1C5] block">
-                          Member Category
-                        </span>
-                        <span className="text-xs font-bold text-[#7CE35B]">
-                          {clubForm.category}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 4-Stage 7-Day Onboarding Workflow */}
-                  <div className="rounded-2xl bg-[#F7F9F8] p-5 border border-[#0F3D2E]/10">
-                    <h4
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E] mb-3 flex items-center gap-2"
-                    >
-                      <Calendar className="w-4 h-4 text-[#C86D44]" />
-                      4-Stage 7-Day Member Onboarding Workflow
-                    </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-white border border-[#0F3D2E]/10">
-                        <span className="font-extrabold text-[#0F3D2E] block">
-                          Stage 1 (Day 0) • Auto-Acknowledge
-                        </span>
-                        <span className="text-[#1E242B]/75">
-                          Welcome Charter sent to {clubForm.email}
-                        </span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-white border border-[#0F3D2E]/10">
-                        <span className="font-extrabold text-[#0F3D2E] block">
-                          Stage 2 (Days 1–2) • Cohort Tagging
-                        </span>
-                        <span className="text-[#1E242B]/75">
-                          Logged into {clubForm.category.split('/')[0].trim()} CRM directory
-                        </span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-white border border-[#0F3D2E]/10">
-                        <span className="font-extrabold text-[#0F3D2E] block">
-                          Stage 3 (Days 3–5) • Baseline Audit
-                        </span>
-                        <span className="text-[#1E242B]/75">
-                          20-min induction call &amp; Digital Member ID issued
-                        </span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-white border border-[#0F3D2E]/10">
-                        <span className="font-extrabold text-[#C86D44] block">
-                          Stage 4 (Day 7) • Pillar Placement
-                        </span>
-                        <span className="text-[#1E242B]/75">
-                          Enrolled into priority workshop &amp; off-taker channel
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="px-4 py-2.5 rounded-xl border border-[#0F3D2E]/25 text-[#0F3D2E] font-bold text-xs inline-flex items-center gap-1.5 hover:bg-[#F7F9F8] cursor-pointer"
-                    >
-                      <Printer className="w-4 h-4" />
-                      Print / Save Receipt
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setClubModalOpen(false)}
-                      className="px-6 py-3 rounded-xl bg-[#0F3D2E] text-white font-bold text-sm hover:brightness-110 transition-all cursor-pointer"
-                    >
-                      Done
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleClubSubmit} className="space-y-5">
-                  {/* Step Indicator */}
-                  <div className="flex items-center justify-between pb-3 border-b border-[#0F3D2E]/10">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-7 h-7 rounded-full text-xs font-extrabold flex items-center justify-center ${
-                          clubStep === 1
-                            ? 'bg-[#0F3D2E] text-[#7CE35B]'
-                            : 'bg-[#7CE35B] text-[#0F3D2E]'
-                        }`}
-                      >
-                        1
-                      </span>
-                      <span className="text-xs font-extrabold text-[#0F3D2E]">
-                        Applicant &amp; Track Selection
-                      </span>
-                    </div>
-                    <div className="h-[2px] flex-1 mx-3 bg-[#0F3D2E]/15" />
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-7 h-7 rounded-full text-xs font-extrabold flex items-center justify-center ${
-                          clubStep === 2
-                            ? 'bg-[#0F3D2E] text-[#7CE35B]'
-                            : 'bg-[#F7F9F8] text-[#1E242B]/50 border border-[#0F3D2E]/15'
-                        }`}
-                      >
-                        2
-                      </span>
-                      <span
-                        className={`text-xs font-extrabold ${
-                          clubStep === 2 ? 'text-[#0F3D2E]' : 'text-[#1E242B]/50'
-                        }`}
-                      >
-                        Operation &amp; Priorities
-                      </span>
-                    </div>
-                  </div>
-
-                  {clubError && (
-                    <div className="p-3 rounded-xl bg-[#C86D44]/15 border border-[#C86D44] text-[#8E4322] text-xs font-semibold">
-                      {clubError}
-                    </div>
-                  )}
-
-                  {clubStep === 1 ? (
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                          Select Program Track *
-                        </label>
-                        <select
-                          value={clubForm.programTrack}
-                          onChange={(e) =>
-                            setClubForm({ ...clubForm, programTrack: e.target.value })
-                          }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/25 text-sm font-semibold text-[#0F3D2E] bg-[#F7F9F8] focus:outline-none focus:border-[#0F3D2E]"
-                        >
-                          <option>
-                            2027 Agric Youth Culture Development Program (Closes 6 Jan 2027)
-                          </option>
-                          <option>Agrydev Farmers Club Membership</option>
-                          <option>Youth Agri-Culture Camp (2027 Intake)</option>
-                          <option>Agric Youth Culture Development Summit Pass</option>
-                        </select>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                            Full Name &amp; Surname *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g., Lerato Molefe"
-                            value={clubForm.fullName}
-                            onChange={(e) => setClubForm({ ...clubForm, fullName: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                            Age (Youth Check)
-                          </label>
-                          <input
-                            type="number"
-                            min="16"
-                            max="99"
-                            placeholder="e.g., 24"
-                            value={clubForm.age}
-                            onChange={(e) => setClubForm({ ...clubForm, age: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                            Mobile / WhatsApp Number *
-                          </label>
-                          <input
-                            type="tel"
-                            required
-                            placeholder="+27 72 000 0000"
-                            value={clubForm.phone}
-                            onChange={(e) => setClubForm({ ...clubForm, phone: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                            Email Address *
-                          </label>
-                          <input
-                            type="email"
-                            required
-                            placeholder="name@example.co.za"
-                            value={clubForm.email}
-                            onChange={(e) => setClubForm({ ...clubForm, email: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                          City / Township / Suburb &amp; Province
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g., Soweto / Midrand, Gauteng"
-                          value={clubForm.cityProvince}
-                          onChange={(e) =>
-                            setClubForm({ ...clubForm, cityProvince: e.target.value })
-                          }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1.5">
-                          Member Category
-                        </label>
-                        <div className="grid grid-cols-1 gap-2">
-                          {[
-                            'Agri-Youth / Aspiring Founder',
-                            'Urban / Peri-Urban Farmer',
-                            'Small-Scale / Emerging Commercial Farmer'
-                          ].map((cat) => (
-                            <label
-                              key={cat}
-                              className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-sm transition-all ${
-                                clubForm.category === cat
-                                  ? 'bg-[#7CE35B]/20 border-[#0F3D2E] text-[#0F3D2E] font-bold'
-                                  : 'border-[#0F3D2E]/15 text-[#1E242B]'
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name="category"
-                                checked={clubForm.category === cat}
-                                onChange={() => setClubForm({ ...clubForm, category: cat })}
-                                className="accent-[#0F3D2E]"
-                              />
-                              {cat}
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={handleClubNextStep}
-                          className="px-6 py-3 rounded-xl bg-[#0F3D2E] text-white font-bold text-sm hover:brightness-110 transition-all inline-flex items-center gap-2 cursor-pointer"
-                        >
-                          Continue to Operation &amp; Priorities
-                          <ArrowRight className="w-4 h-4 text-[#7CE35B]" />
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                            Operation Stage
-                          </label>
-                          <select
-                            value={clubForm.stage}
-                            onChange={(e) => setClubForm({ ...clubForm, stage: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm bg-white focus:outline-none focus:border-[#0F3D2E]"
-                          >
-                            <option>Ideation / Pre-Launch</option>
-                            <option>Active Grower — Informal</option>
-                            <option>Registered Agribusiness (CIPC)</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                            Growing Space / Land Access
-                          </label>
-                          <select
-                            value={clubForm.landAccess}
-                            onChange={(e) =>
-                              setClubForm({ ...clubForm, landAccess: e.target.value })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm bg-white focus:outline-none focus:border-[#0F3D2E]"
-                          >
-                            <option>Yes — Urban Backyard / Rooftop</option>
-                            <option>Yes — Owned Agricultural Land</option>
-                            <option>Yes — Leased / Tribal / Municipal</option>
-                            <option>No — Seeking Shared Hub Access</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1.5">
-                          Top Ecosystem Priorities (Select up to 3: {clubForm.priorities.length}/3)
-                        </label>
-                        <div className="space-y-2">
-                          {[
-                            'Practical Agri-Skills & Agronomy Training',
-                            'Agribusiness Startup Incubation (Compliance & Funding)',
-                            'Agro-Processing & Value-Addition Training',
-                            'Agritech Tools, Irrigation & Digital Management',
-                            'Commercial Off-Taker & Market Linkages'
-                          ].map((priority) => {
-                            const checked = clubForm.priorities.includes(priority);
-                            return (
-                              <label
-                                key={priority}
-                                className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-sm transition-all ${
-                                  checked
-                                    ? 'bg-[#7CE35B]/20 border-[#0F3D2E] font-bold text-[#0F3D2E]'
-                                    : 'border-[#0F3D2E]/15 text-[#1E242B]'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => togglePriority(priority)}
-                                  className="accent-[#0F3D2E] w-4 h-4"
-                                />
-                                {priority}
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#F7F9F8] border border-[#0F3D2E]/15 cursor-pointer text-xs text-[#1E242B]/85 leading-relaxed">
-                        <input
-                          type="checkbox"
-                          checked={clubForm.popiaConsent}
-                          onChange={(e) =>
-                            setClubForm({ ...clubForm, popiaConsent: e.target.checked })
-                          }
-                          className="accent-[#0F3D2E] mt-0.5 w-4 h-4 shrink-0"
-                        />
-                        <span>
-                          I commit to the Agrydev Member Code of Commercial Excellence and consent to
-                          Agrydev processing my details under POPIA for Farmers Club &amp; 2027
-                          program onboarding.
-                        </span>
-                      </label>
-
-                      <div className="pt-2 flex items-center justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setClubStep(1)}
-                          className="px-4 py-3 rounded-xl border border-[#0F3D2E]/25 text-[#0F3D2E] font-bold text-sm hover:bg-[#F7F9F8] cursor-pointer"
-                        >
-                          ← Back
-                        </button>
-                        <button
-                          type="submit"
-                          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                          className="px-6 py-3.5 rounded-xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-sm shadow-md hover:brightness-95 transition-all inline-flex items-center gap-2 cursor-pointer"
-                        >
-                          Submit Application
-                          <FileCheck2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* MODAL 2: CORPORATE & ESD PARTNERSHIP BRIEFING MODAL                   */}
-      {/* ===================================================================== */}
-      {partnerModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-[#0F3D2E]/15 overflow-hidden my-8">
-            <div className="bg-[#0F3D2E] px-6 py-5 text-white flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#C86D44]">
-                  Sandton Executive Desk • Nelson Mandela Square
-                </span>
-                <h3
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                  className="text-xl font-extrabold text-white mt-0.5"
-                >
-                  Corporate &amp; ESD Partnership Briefing
-                </h3>
-              </div>
-              <button
-                onClick={() => setPartnerModalOpen(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 sm:p-8 max-h-[82vh] overflow-y-auto">
-              {partnerSubmittedRef ? (
-                <div className="space-y-5">
-                  <div className="rounded-2xl bg-[#F7F9F8] border-2 border-[#0F3D2E] p-6">
-                    <div className="flex items-center justify-between pb-3 border-b border-[#0F3D2E]/10">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
-                        Executive Briefing Confirmation
-                      </span>
-                      <span className="px-2.5 py-1 rounded-md bg-[#7CE35B] text-[#0F3D2E] text-xs font-extrabold">
-                        {partnerSubmittedRef}
-                      </span>
-                    </div>
-                    <div className="mt-4 space-y-2 text-sm">
-                      <p>
-                        <strong>Organization:</strong> {partnerForm.organization}
-                      </p>
-                      <p>
-                        <strong>Executive Contact:</strong> {partnerForm.contactName}
-                        {partnerForm.roleTitle ? ` (${partnerForm.roleTitle})` : ''}
-                      </p>
-                      <p>
-                        <strong>Partnership Interest:</strong> {partnerForm.partnershipType}
-                      </p>
-                      <p>
-                        <strong>Estimated Cohort / Scale:</strong> {partnerForm.cohortScale}
-                      </p>
-                      <p>
-                        <strong>Preferred Format:</strong> {partnerForm.meetingFormat}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#1E242B]/80 leading-relaxed">
-                    Our Sandton Partnerships Desk (<strong>partners@agrydev.co.za</strong> |{' '}
-                    <strong>+27 10 143 8540</strong>) will confirm your executive briefing slot
-                    within 24 business hours.
-                  </p>
-                  <button
-                    onClick={() => setPartnerModalOpen(false)}
-                    className="w-full py-3.5 rounded-xl bg-[#0F3D2E] text-white font-bold text-sm hover:brightness-110 transition-all cursor-pointer"
-                  >
-                    Return to Agrydev Portal
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handlePartnerSubmit} className="space-y-4">
-                  {partnerError && (
-                    <div className="p-3 rounded-xl bg-[#C86D44]/15 border border-[#C86D44] text-[#8E4322] text-xs font-semibold">
-                      {partnerError}
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                      Organization / Institution Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Company, DFI, or Government Department"
-                      value={partnerForm.organization}
-                      onChange={(e) =>
-                        setPartnerForm({ ...partnerForm, organization: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                        Contact Person *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Full Name"
-                        value={partnerForm.contactName}
-                        onChange={(e) =>
-                          setPartnerForm({ ...partnerForm, contactName: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                        Role / Title
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g., Head of ESD / Transformation"
-                        value={partnerForm.roleTitle}
-                        onChange={(e) =>
-                          setPartnerForm({ ...partnerForm, roleTitle: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                        Corporate Email *
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="name@company.co.za"
-                        value={partnerForm.email}
-                        onChange={(e) => setPartnerForm({ ...partnerForm, email: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                        Direct Telephone
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="+27 11 000 0000"
-                        value={partnerForm.phone}
-                        onChange={(e) => setPartnerForm({ ...partnerForm, phone: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                        Partnership Interest
-                      </label>
-                      <select
-                        value={partnerForm.partnershipType}
-                        onChange={(e) =>
-                          setPartnerForm({ ...partnerForm, partnershipType: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm bg-white focus:outline-none focus:border-[#0F3D2E]"
-                      >
-                        <option>ESD Cohort Sponsorship</option>
-                        <option>Municipal Food Security</option>
-                        <option>DFI Investment Pipeline</option>
-                        <option>Summit Sponsorship</option>
-                        <option>Youth Camp Cohort Sponsorship</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                        Estimated Cohort / Budget Scale
-                      </label>
-                      <select
-                        value={partnerForm.cohortScale}
-                        onChange={(e) =>
-                          setPartnerForm({ ...partnerForm, cohortScale: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm bg-white focus:outline-none focus:border-[#0F3D2E]"
-                      >
-                        <option>10 – 25 Youth / Emerging Growers</option>
-                        <option>25 – 50 Youth / Emerging Growers</option>
-                        <option>50 – 150+ Multi-Province Cohort</option>
-                        <option>Summit Title / Deal Room Sponsorship</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-[#0F3D2E] mb-1">
-                      Preferred Meeting Format
-                    </label>
-                    <select
-                      value={partnerForm.meetingFormat}
-                      onChange={(e) =>
-                        setPartnerForm({ ...partnerForm, meetingFormat: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm bg-white focus:outline-none focus:border-[#0F3D2E]"
-                    >
-                      <option>West Tower, Nelson Mandela Square (Sandton HQ)</option>
-                      <option>Executive Video Briefing (MS Teams / Zoom)</option>
-                    </select>
-                  </div>
-
-                  <button
-                    type="submit"
-                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                    className="w-full py-3.5 rounded-xl bg-[#7CE35B] text-[#0F3D2E] font-extrabold text-sm shadow-md hover:brightness-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    Confirm Executive Briefing Request
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </form>
-              )}
-            </div>
+      {(clubModalOpen || partnerModalOpen) && (
+        <div role="dialog" aria-modal="true" aria-labelledby="agry-contact-title" className="mc-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+          <div className="agry-contact-panel">
+            <button type="button" className="agry-contact-close" aria-label="Close" onClick={() => { setClubModalOpen(false); setPartnerModalOpen(false); }}><X aria-hidden="true"/></button>
+            <h2 id="agry-contact-title">{clubModalOpen ? 'Farmers Club & programme enquiries' : 'Corporate & ESD enquiries'}</h2>
+            <p>Online submission isn’t available. Email AGRYDEV to ask about {inquiry.toLowerCase()} and how to proceed.</p>
+            <a className="agry-contact-action" href={`mailto:${clubModalOpen ? 'club' : 'partners'}@agrydev.co.za?subject=${encodeURIComponent('Enquiry: '+inquiry)}`}>{clubModalOpen ? 'Email the Farmers Club' : 'Email the partnerships team'} <ArrowRight aria-hidden="true"/></a>
           </div>
         </div>
       )}

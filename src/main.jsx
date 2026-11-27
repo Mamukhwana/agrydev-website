@@ -1,5 +1,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
+import App from './App.tsx';
 import './index.css';
-createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
+import './fonts.css';
+import './market.css';
+import './concepts.css';
+import './studio.css';
+import './studies.css';
+import './inspiration.css';
+import './fieldframe-inner.css';
+
+createRoot(document.getElementById('root')).render(<App />);
