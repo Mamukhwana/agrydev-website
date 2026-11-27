@@ -1,0 +1,66 @@
+{
+  "home": {
+    "hero": {
+      "eyebrow": "AGRI YOUTH CULTURE DEVELOPMENT • 2027 COHORT OPEN",
+      "heading": "Cultivating the Future of Agribusiness.",
+      "body": "Empowering the next generation of youth, urban, and small-scale farmers to build scalable, tech-enabled, and commercially viable agricultural enterprises.",
+      "linkLabel": "Explore 2027 Camps & Summit",
+      "linkPath": "camps"
+    },
+    "programmes": {
+      "eyebrow": "Flagship Youth Initiatives",
+      "heading": "Experience Agrydev Live in 2027",
+      "body": "Step into our hands-on field bootcamps or connect directly with Sandton buyers and investors at our annual flagship summit.",
+      "linkLabel": "",
+      "linkPath": ""
+    }
+  },
+  "camps": {
+    "hero": {
+      "eyebrow": "2027 Cohort Registrations Open • Closing: 6 January 2027",
+      "heading": "Youth Agri-Culture Camps",
+      "body": "High-energy, hands-on multi-day bootcamps designed for young South Africans (18–35) ready to master modern hydroponic cultivation, agritech sensors & drones, agro-processing food labs, and bankable business modeling.",
+      "linkLabel": "",
+      "linkPath": ""
+    },
+    "tracks": {
+      "eyebrow": "Choose Your Bootcamp Focus",
+      "heading": "Interactive Youth Camp Track Explorer",
+      "body": "",
+      "linkLabel": "",
+      "linkPath": ""
+    }
+  },
+  "summit": {
+    "hero": {
+      "eyebrow": "Flagship Annual Gathering • Sandton, Johannesburg",
+      "heading": "Agric Youth Culture Development Summit",
+      "body": "Bridging Sandton capital and grassroots agricultural innovation. A high-impact full-day summit uniting young agri-founders, corporate ESD directors, DFIs, agritech pioneers, and retail fresh-produce buyers under one roof.",
+      "linkLabel": "",
+      "linkPath": ""
+    },
+    "agenda": {
+      "eyebrow": "Full-Day Program Architecture",
+      "heading": "Summit Agenda & Deal-Making Tracks",
+      "body": "",
+      "linkLabel": "",
+      "linkPath": ""
+    }
+  },
+  "corporate": {
+    "hero": {
+      "eyebrow": "West Tower, Nelson Mandela Square, Sandton",
+      "heading": "Corporate ESD, DFI & Institutional Partnerships",
+      "body": "Agrydev serves as an agile, audit-ready implementation partner for South African corporates, Development Finance Institutions (DFIs), and government agencies committed to measurable youth employment, food security, and supply-chain transformation.",
+      "linkLabel": "",
+      "linkPath": ""
+    },
+    "enterprise": {
+      "eyebrow": "ESD Cohort Sponsorship",
+      "heading": "Enterprise & Supplier Development (ESD)",
+      "body": "Turnkey incubation cohorts that develop compliant, black-owned and youth-led agricultural suppliers ready to plug directly into corporate procurement value chains.",
+      "linkLabel": "",
+      "linkPath": ""
+    }
+  }
+}

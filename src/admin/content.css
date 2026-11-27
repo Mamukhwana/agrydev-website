@@ -1,0 +1,15 @@
+.content-desk-body{padding:Clamp(1rem,3vw,1.6rem)}
+.content-desk :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;font:inherit;color:inherit;background:#fff;border:1px solid #5e7767;border-radius:6px;padding:.65rem;margin:.3rem 0 .8rem}
+.content-desk :is(button,input,textarea,select):focus-visible{outline:3px solid #1b674b;outline-offset:2px}
+.content-pickers,.content-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.3rem}
+.content-desk label{display:block;font-weight:650}
+.content-desk fieldset{border:0;min-inline-size:0;padding:0;margin:0}
+.content-desk textarea{resize:vertical}
+.content-actions{display:flex;flex-wrap:wrap;gap:.55rem}
+.content-actions button{min-height:44px}
+.content-preview{align-self:start;background:#edf3e7;color:#18372a;padding:1.2rem;border-radius:10px;overflow-wrap:anywhere}
+.content-preview h3{font-size:clamp(1.45rem,2vw,2.4rem);line-height:1.08;margin:.75rem 0}
+.content-preview p:not(.eyebrow){white-space:pre-wrap}
+.content-link-preview{font-weight:650}
+.content-release{border-top:1px solid #bbc9bb;margin-top:1.2rem;padding-top:.9rem}
+@media(max-width:730px){.content-pickers,.content-edit-grid{grid-template-columns:minmax(0,1fr);gap:.8rem}}

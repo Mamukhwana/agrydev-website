@@ -14,7 +14,7 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32};
+const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "content-read":180, "content-save":6200, "content-prepare":240};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -171,6 +171,33 @@ function metricsProjection(data,days){
     registration:totals.registration,partnership:totals.partnership},series};
 }
 
+const contentSections={home:['hero','programmes'],camps:['hero','tracks'],summit:['hero','agenda'],corporate:['hero','enterprise']};
+const contentFields={eyebrow:140,heading:160,body:900,linkLabel:80,linkPath:9};
+function validContentTarget(p,s){return Object.hasOwn(contentSections,p)&&contentSections[p].includes(s);}
+function projectContentInput(value,page,section){
+  if(!keys(value,...Object.keys(contentFields)))return null;
+  for(const [field,maximum] of Object.entries(contentFields)){
+    if(typeof value[field]!=='string'||Array.from(value[field]).length>maximum||
+       /[<>\u0000-\u001f\u007f]/u.test(value[field]))return null;
+  }
+  if(!value.heading.trim())return null;
+  if(page==='home'&&section==='hero'){
+    if(!value.linkLabel.trim()||!Object.hasOwn(contentSections,value.linkPath))return null;
+  }else if(value.linkLabel!==''||value.linkPath!=='')return null;
+  if(['tracks','agenda'].includes(section)&&value.body!=='')return null;
+  return Object.fromEntries(Object.keys(contentFields).map(k=>[k,value[k]]));
+}
+function contentReply(value,page,section,release){
+  const content=projectContentInput(value?.content,page,section);
+  const expectedLink=page==='home'&&section==='hero';
+  const expectedBody=!['tracks','agenda'].includes(section);
+  if(!content||value.page!==page||value.section!==section||
+     !Number.isInteger(value.revision)||value.revision<0||
+     value.hasLink!==expectedLink||value.hasBody!==expectedBody||
+     typeof value.prepared!=='boolean'||typeof value.canPrepare!=='boolean')throw Error('Unexpected content response');
+  return {page,section,revision:value.revision,hasBody:expectedBody,hasLink:expectedLink,
+    canPrepare:release&&value.canPrepare,prepared:value.prepared,content};
+}
 export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
   return async function handle(request,env) {
     const uri=new URL(request.url);
@@ -318,6 +345,25 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
       }
       if (session.phase!=='inbox') return denied(false);
+      if (op.startsWith('content-')){
+        if(env.AGRY_OWNER_CONTENT_ENABLE!=='1')return answer(404,{error:'not_found'});
+        const mode=op.slice('content-'.length);
+        const release=env.AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1';
+        const expected=['p_page','p_section',...(mode==='read'?[]:['p_expected_revision']),...(mode==='save'?['p_content']:[])];
+        if(!keys(input,...expected)||!validContentTarget(input.p_page,input.p_section)||
+            (mode!=='read'&&(!Number.isInteger(input.p_expected_revision)||input.p_expected_revision<0||
+             input.p_expected_revision>=2147483647)))return malformed();
+        if(mode==='prepare'&&!release)return answer(423,{error:'release_disabled'});
+        if(mode==='save'){
+          const clean=projectContentInput(input.p_content,input.p_page,input.p_section);
+          if(!clean)return malformed();
+          input.p_content=clean;
+        }
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_content_'+mode,session.token,input);
+        if(!result.ok)return authFault(result.status)?denied():unavailable();
+        if(result.data?.status==='conflict'&&mode!=='read')return answer(409,{error:'revision_conflict'});
+        return answer(200,{data:contentReply(result.data,input.p_page,input.p_section,release)});
+      }
       if (op==='metrics'){
         if (!keys(input,'p_days')||![7,30,90].includes(input.p_days)) return malformed();
         const result=await upstream('POST','/rest/v1/rpc/agry_owner_overview_metrics',session.token,input);

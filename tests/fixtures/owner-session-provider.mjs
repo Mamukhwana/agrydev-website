@@ -10,7 +10,7 @@ export const environment={
   AGRY_OWNER_SESSION_KEY:Buffer.alloc(32,153).toString('base64url'),
   AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture_abcdefghijklmnopqrst',
 };
-export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}={}){
+export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,contentRpc=null}={}){
   const f={now:providersNow,verified,member:true,revocationWorks:true,providerSession:true,calls:[],
     factorActive:true,expectedSession:session,badMetrics:false};
   const token=(aal,id=owner,sid=session)=>{
@@ -59,6 +59,11 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
         token_type:'bearer',expires_in:3600,user:user()});
     }
     if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
+    if(p.startsWith('/rest/v1/rpc/agry_owner_content_')&&contentRpc){
+      const mode=p.split('agry_owner_content_')[1];
+      try{return reply(await contentRpc(mode,data,claims));}
+      catch(error){return reply({code:error.code??'unavailable'},error.code==='42501'?403:error.code==='22023'?400:503);}
+    }
     if(p.endsWith('agry_owner_overview_metrics')){
       assert.ok([7,30,90].includes(data.p_days));
       return reply({scope:'real-submissions-only',days:data.p_days,raw_identifier:'not-for-browser',

@@ -11,13 +11,15 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const build=resolve(process.argv[2]||'dist-owner-session');
 const provider='https://qjfjbfwuvwyholifdaon.supabase.co';
 const workerOff=process.env.AGRY_ATTACH_WORKER_OFF==='1';
-const host=new URL(origin).hostname;
+const contentMode=process.env.AGRY_QA_CONTENT==='1';
+const host=contentMode?'127.0.0.1':new URL(origin).hostname;
+const browserOrigin='https://'+host;
 const responses={'.html':'text/html','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2'};
 const tmp=await mkdtemp(join(tmpdir(),'agry-owner-chrome-profile-'));
-let browser,server;
+let browser,server,content;
 try {
   await writeFile(join(tmp,'tls.cnf'),
-    '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN='+host+'\n[v3]\nsubjectAltName=DNS:'+host+'\n');
+    '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN='+host+'\n[v3]\nsubjectAltName='+(contentMode?'IP:':'DNS:')+host+'\n');
   function openssl(args,input) {
     const p=spawnSync('/usr/bin/openssl',args,{cwd:tmp,input});
     assert.equal(p.status,0,'Create isolated HTTPS test certificate');
@@ -27,7 +29,8 @@ try {
   const pub=openssl(['x509','-in','cert.pem','-pubkey','-noout']);
   const der=openssl(['pkey','-pubin','-outform','DER'],pub);
   const spki=createHash('sha256').update(der).digest('base64');
-  const f=fixture(),denied=[],external=[],attachedBodies=[],sdkCalls=[];
+  if(contentMode)content=await (await import('./fixtures/content-postgres.mjs')).contentDatabase({release:true});
+  const f=fixture({contentRpc:content?.rpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
   let port;
   server=createServer({key:await readFile(join(tmp,'key.pem')),cert:await readFile(join(tmp,'cert.pem'))},
     async (req,res)=>{
@@ -36,19 +39,20 @@ try {
           res.writeHead(404).end();return;
         }
         const headers=new Headers(req.headers);
-        if(headers.get('origin')===origin+':'+port)headers.set('origin',origin);
+        if(headers.get('origin')===browserOrigin+':'+port)headers.set('origin',origin);
         const chunks=[];
         let n=0;
         for await(const chunk of req){
           n+=chunk.length;if(n>8192){res.writeHead(413).end();return;}
           chunks.push(chunk);
         }
+        if(req.url.startsWith('/__owner-api/content-'))contentEdgeCalls.push(req.url);
         if(req.url==='/__owner-api/attach')attachedBodies.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
         if(process.env.AGRY_ATTACH_SLOW==='1'&&['/__owner-api/attach','/__owner-api/session'].includes(req.url))await new Promise(resolve=>setTimeout(resolve,3200));
         const r=await f.worker.fetch(new Request(origin+req.url,{
           method:req.method,headers,...(n?{body:Buffer.concat(chunks)}:{}),
         }),{...environment,AGRY_OWNER_SESSION_MODE:'sdk-attach',
-          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',ASSETS:{fetch:async req=>{
+          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',ASSETS:{fetch:async req=>{
           const url=new URL(req.url);
           const p=resolve(build,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
           if(!p.startsWith(build+sep))return new Response(null,{status:400});
@@ -61,10 +65,10 @@ try {
     });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
   port=server.address().port;
-  const local=origin+':'+port;
+  const local=browserOrigin+':'+port;
   browser=await chromium.launch({channel:'chrome',headless:true,args:[
     '--disable-background-networking','--disable-component-update','--no-proxy-server',
-    '--host-resolver-rules=MAP '+host+' 127.0.0.1, MAP * ~NOTFOUND',
+    ...(!contentMode?['--host-resolver-rules=MAP '+host+' 127.0.0.1, MAP * ~NOTFOUND']:[]),
     '--ignore-certificate-errors-spki-list='+spki,
   ]});
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:800}});
@@ -105,6 +109,53 @@ try {
   await at('/dashboard/');
   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   await p.getByText(reference,{exact:true}).first().waitFor();
+  const target={p_page:'home',p_section:'hero'};
+  const go=async()=>{
+    await p.getByRole('button',{name:'Pages & notice'}).click();
+    await p.getByRole('heading',{name:'Page content drafts'}).waitFor();
+    return p.getByRole('textbox',{name:'Heading',exact:true});
+  };
+  const persisted='Synthetic draft survives the same-tab reload';
+  const contentSdkCalls=()=>sdkCalls.filter(path=>path.includes('agry_owner_content_'));
+  if(content){
+    const input=await go();
+    await input.waitFor();
+    assert.equal(await input.inputValue(),'Cultivating the Future of Agribusiness.');
+    await input.fill(persisted);
+    await p.getByRole('button',{name:'Save draft',exact:true}).click();
+    await p.getByText('Draft saved. The public site is unchanged.').waitFor();
+    assert.equal((await content.rpc('read',target)).content.heading,persisted);
+    assert.equal(await p.getByRole('button',{name:'Review for publication'}).count(),0);
+    // The shipped app deliberately stays on SDK immediately after login.
+    assert.ok(contentSdkCalls().some(path=>path.endsWith('_save')));
+    assert.deepEqual(contentEdgeCalls,[]);
+  }
+  const verifyContentAfterReload=async()=>{
+    if(!content)return;
+    const directCalls=contentSdkCalls().length;
+    const input=await go();
+    await input.waitFor();
+    assert.equal(await input.inputValue(),persisted);
+    await input.fill('Saved through restored owner session');
+    await p.getByRole('button',{name:'Save draft',exact:true}).click();
+    await p.getByText('Draft saved. The public site is unchanged.').waitFor();
+    const saved=await content.rpc('read',target);
+    assert.equal(saved.revision,2);
+    assert.equal(saved.content.heading,'Saved through restored owner session');
+    if(workerOff){
+      assert.ok(contentSdkCalls().length>directCalls);
+      assert.deepEqual(contentEdgeCalls,[]);
+    }else{
+      assert.ok(contentEdgeCalls.includes('/__owner-api/content-read')&&contentEdgeCalls.includes('/__owner-api/content-save'));
+      assert.equal(contentSdkCalls().length,directCalls,'No SDK content call after cookie restoration');
+    }
+    await input.fill('Uncommitted local text');
+    await content.rpc('save',{...target,p_expected_revision:2,p_content:{...saved.content,heading:'Separate browser revision'}});
+    await p.getByRole('button',{name:'Save draft',exact:true}).click();
+    await p.getByText('Another session changed this section. Your local edits are still here.').waitFor();
+    assert.equal(await input.inputValue(),'Uncommitted local text');
+    assert.equal(Number((await content.db.query('select count(*) from agry_private.content_release_reviews')).rows[0].count),0);
+  };
   assert.equal(attachedBodies.length,1);
   assert.deepEqual(Object.keys(attachedBodies[0]),['accessToken']);
   assert.ok(!JSON.stringify(attachedBodies[0]).includes('fixture-pass')&&
@@ -122,6 +173,7 @@ try {
     await p.getByText(reference,{exact:true}).first().waitFor();
     assert.equal(sdkCalls.filter(p=>p==='/auth/v1/token').length,1);
     assert.equal(sdkCalls.filter(p=>p.endsWith('/verify')).length,1);
+    await verifyContentAfterReload();
     await p.getByRole('button',{name:'Sign out'}).click();
     await at('/login/');
     await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
@@ -144,6 +196,7 @@ try {
     assert.equal(sdkCalls.length,providerCalls,'Restored app must use cookie RPC only');
     assert.equal(f.calls.filter(c=>c.p==='/auth/v1/token').length,1);
     assert.equal(f.calls.filter(c=>c.p.endsWith('/verify')).length,1);
+    await verifyContentAfterReload();
     await p.getByRole('button',{name:'Sign out'}).click();
     await at('/login/');
     await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
@@ -163,5 +216,6 @@ try {
     server.closeAllConnections();
     await new Promise(resolve=>server.close(resolve));
   }
+  await content?.db.close();
   await rm(tmp,{recursive:true,force:true});
 }

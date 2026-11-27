@@ -7,6 +7,7 @@ import {clearReloadProof,loadReloadProof,saveReloadProof} from './refresh-vault.
 import '../fonts.css';
 import './style.css';
 import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
+import ContentEditor from './ContentEditor.jsx';
 
 const url='https://qjfjbfwuvwyholifdaon.supabase.co';
 const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
@@ -21,7 +22,8 @@ function ownerRequest(op,input={},options={}){
     headers:{'content-type':'application/json','x-agry-owner-request':'1'},body:JSON.stringify(input),
   }).then(async result=>({status:result.status,ok:result.ok,data:await result.json()}));
 }
-const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics'};
+const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics',agry_owner_content_read:'content-read',
+  agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare'};
 const directRoute=next=>{
   if(sdkAttach&&window.location.pathname!==next){
     window.history.replaceState(null,'',next);
@@ -36,7 +38,7 @@ const directRoute=next=>{
 const cookieClient={rpc(name,input){return {abortSignal:async signal=>{
   if(!Object.hasOwn(rpcCalls,name))return {error:{status:400}};
   const reply=await ownerRequest(rpcCalls[name],input,{signal});
-  return reply.ok?{data:reply.data.data}:{error:{status:reply.status}};
+  return reply.ok?{data:reply.data.data}:{error:{status:reply.status},status:reply.status};
 }};}};
 const sdkClient=enabled&&!cookieSession ? createClient(url,key,{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'},
@@ -163,7 +165,10 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
      <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / ADMIN</p><h1 ref={heading} tabIndex="-1">{current.title}</h1><p className="intro">{page==='media'&&mediaEnabled?'Maintain private, unpublished assets.':subtitles[page]}</p></div>
      {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={props=><SubmissionDetail {...props} client={client}/>} formatTime={formatTime} types={types}/>
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
-       :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken}/>:<PlanningPage view={page} onNavigate={switchTo}/>}
+       :page==='pages'&&import.meta.env.VITE_AGRY_OWNER_CONTENT_ENABLE==='1'?
+        <ContentEditor client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>
+       :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken}/>
+       :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
     <footer><span>AGRYDEV · Operations workspace</span><a href={publicSite}>Back to the AGRYDEV website</a></footer>
    </div>

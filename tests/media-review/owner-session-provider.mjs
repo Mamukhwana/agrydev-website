@@ -1,0 +1,87 @@
+import {databaseRpc} from './browser-media-db.mjs';
+import assert from 'node:assert/strict';
+import {createOwnerWorker} from '../../out/_worker.js';
+export const origin='https://agrydev-owner-inbox.pages.dev';
+const upstream='https://qjfjbfwuvwyholifdaon.supabase.co';
+const owner='eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaaaa', factor='dddddddd-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const session='cccccccc-aaaa-4aaa-8aaa-aaaaaaaaaaaa', challenge='bbbbbbbb-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+export const reference='AGRY-000000000000000000000001';
+export const environment={
+  AGRY_OWNER_SESSION_ENABLE:'1',
+  AGRY_OWNER_MEDIA_ENABLE:'1',
+  AGRY_OWNER_MEDIA_BEARER_ENABLE:'1',
+  AGRY_OWNER_MEDIA_STORAGE:'supabase-inline',
+  AGRY_OWNER_SESSION_KEY:Buffer.alloc(32,153).toString('base64url'),
+  AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture_abcdefghijklmnopqrst',
+};
+export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}={}){
+  const f={now:providersNow,verified,member:true,revocationWorks:true,providerSession:true,calls:[],
+    factorActive:true,expectedSession:session,badMetrics:false};
+  const token=(aal,id=owner,sid=session)=>{
+    const b=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+    return b({alg:'ES256',typ:'JWT'})+'.'+b({iss:upstream+'/auth/v1',aud:'authenticated',
+      role:'authenticated',is_anonymous:false,exp:providersNow+3600,
+      sub:id,session_id:sid,aal,amr:[{method:aal==='aal2'?'totp':'password'}]})+'.Zml4dHVyZQ';
+  };
+  const reply=(data,status=200)=>Response.json(data,{status});
+  f.token=token;
+  f.provider=async (target,options)=>{
+    const parsed=new URL(target);
+    assert.equal(parsed.origin,upstream);
+    assert.equal(options.headers.apikey,environment.AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY);
+    const claims=options.headers.authorization ?
+      JSON.parse(Buffer.from(options.headers.authorization.split('.')[1],'base64url')) : null;
+    const p=parsed.pathname;
+    const data=options.body?JSON.parse(options.body):null;
+    f.calls.push({p,query:parsed.search,method:options.method,aal:claims?.aal});
+    if(p==='/auth/v1/token'){
+      assert.equal(parsed.search,'?grant_type=password');
+      return data?.password==='fixture-pass'
+        ? reply({access_token:token('aal1'),refresh_token:'fixture-only-never-forward',
+          token_type:'bearer',expires_in:3600,user:{id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',app_metadata:{},user_metadata:{}}})
+        : reply(null,400);
+    }
+    if(p==='/auth/v1/logout'){
+      assert.equal(parsed.search,'?scope=local');
+      if(!f.revocationWorks)return reply(null,503);
+      f.providerSession=false;
+      return new Response(null,{status:204});
+    }
+    if(!f.providerSession)return reply(null,401);
+    const user=()=>({id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',
+      app_metadata:{},user_metadata:{},factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+    if(p==='/auth/v1/user')return reply(user());
+    if(p.endsWith('agry_may_enroll_owner_mfa'))return reply(f.member);
+    if(p==='/auth/v1/factors')return reply({id:factor,
+      totp:{secret:'ABCDEFGHIJKLMNOPQRSTUVWX',qr_code:'<svg xmlns="http://www.w3.org/2000/svg"></svg>'}});
+    if(p.endsWith('/challenge'))return reply({id:challenge});
+    if(p.endsWith('/verify')){
+      if(data?.code!=='123456')return reply(null,422);
+      assert.deepEqual(data,{code:'123456',challenge_id:challenge});
+      f.verified=true;
+      return reply({access_token:token('aal2',owner,f.expectedSession),refresh_token:'newer-never-forward',
+        token_type:'bearer',expires_in:3600,user:user()});
+    }
+    if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
+    if(p.endsWith('agry_owner_overview_metrics')){
+      assert.ok([7,30,90].includes(data.p_days));
+      return reply({scope:'real-submissions-only',days:data.p_days,raw_identifier:'not-for-browser',
+        totals:{all:f.badMetrics?99:1,contact:1,registration:0,partnership:0,raw_count:22},
+        series:Array.from({length:data.p_days},(_,i)=>({
+          date:new Date(Date.UTC(2026,6,1+i)).toISOString().slice(0,10),total:i===0?1:0,raw_id:'hidden',
+        }))});
+    }
+    if(p.endsWith('agry_owner_inbox_page'))return reply([{reference,kind:'contact',
+      received_at:'2026-11-27T12:00:00.000Z',fields:{name:'Not part of index'}}]);
+    if(p.endsWith('agry_owner_inbox_detail'))return reply([{reference,kind:'contact',received_at:'2026-11-27T12:00:00.000Z',
+      privacy_notice_version:'fixture',fields:{name:'Synthetic tester',not_allowed:'secret'}}]);
+    if(p.startsWith('/rest/v1/rpc/agry_owner_media_')){
+      const q=await databaseRpc(p.split('/').at(-1),data,{claims});
+      return reply(q.ok?q.data:{code:q.code},q.status);
+    }
+    assert.fail('Unexpected provider path '+p);
+  };
+  f.worker=createOwnerWorker({clock:()=>f.now,fetchProvider:f.provider});
+  f.handle=(request,env)=>f.worker.fetch(request,env);
+  return f;
+}
