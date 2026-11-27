@@ -110,14 +110,26 @@ try {
   assert.ok(!JSON.stringify(attachedBodies[0]).includes('fixture-pass')&&
     !JSON.stringify(attachedBodies[0]).includes('newer-never-forward'));
   const cookies=await context.cookies(local);
-  assert.deepEqual(await p.evaluate(()=>[document.cookie,localStorage.length,sessionStorage.length]),['',0,0]);
+  const proofStorage=await p.evaluate(()=>({cookies:document.cookie,local:localStorage.length,box:JSON.parse(sessionStorage.getItem('agry.owner.reload.v1'))}));
+  assert.equal(proofStorage.cookies,'');assert.equal(proofStorage.local,0);
+  assert.deepEqual(Object.keys(proofStorage.box).sort(),['data','id','iv']);
+  assert.ok(!JSON.stringify(proofStorage.box).includes(attachedBodies[0].accessToken));
   if(workerOff){
     assert.equal(cookies.length,0);
-    // Login/MFA/read work even though every gateway request is rejected.
+    // No worker cookie: freshly reload and continue using verified, tab-scoped proof.
+    await p.reload();
+    await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    await p.getByText(reference,{exact:true}).first().waitFor();
+    assert.equal(sdkCalls.filter(p=>p==='/auth/v1/token').length,1);
+    assert.equal(sdkCalls.filter(p=>p.endsWith('/verify')).length,1);
     await p.getByRole('button',{name:'Sign out'}).click();
     await at('/login/');
     await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
     assert.ok(sdkCalls.includes('/auth/v1/logout'));
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('agry.owner.reload.v1')),null);
+    await p.goto(local+'/dashboard/');
+    await at('/login/');
+    await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
     assert.ok(denied.some(([path,status])=>path==='/__owner-api/attach'&&status===404));
   }else{
     assert.equal(cookies.length,1);

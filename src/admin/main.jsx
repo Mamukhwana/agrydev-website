@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createClient} from '@supabase/supabase-js';
 import {ArrowLeft,ArrowRight,Check,ChevronRight,LockKeyhole,LogOut,RefreshCw,ShieldCheck,X} from 'lucide-react';
+import {clearReloadProof,loadReloadProof,saveReloadProof} from './refresh-vault.js';
 import '../fonts.css';
 import './style.css';
 import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
@@ -174,19 +175,25 @@ function App(){
    const route=phase==='inbox'?'/dashboard/':'/login/';
    if(window.location.pathname!==route)window.history.replaceState(null,'',route);
  },[phase]);
- const sdkHeld=useRef(false);
+ const sdkHeld=useRef(false),tabProof=useRef(null);
+ const [proofClient,setProofClient]=useState(null);
  const [edgeWorkspace,setEdgeWorkspace]=useState(cookieSession);
  const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
  const lock=React.useCallback((why='')=>{
    epoch.current++;locked.current=true;expiry.current=0;setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
    if(sdkAttach){
-     const hadSdk=sdkHeld.current;sdkHeld.current=false;setEdgeWorkspace(false);
+     const hadSdk=sdkHeld.current, proof=tabProof.current;
+     sdkHeld.current=false;tabProof.current=null;setProofClient(null);setEdgeWorkspace(false);
+     void clearReloadProof();
      const remote=ownerRequest('signout',{}, {keepalive:true,signal:AbortSignal.timeout(3000)})
        .catch(()=>null);
      const sdkSignout=hadSdk?Promise.race([
        sdkClient.auth.signOut({scope:'local'}).then(r=>!r.error).catch(()=>false),
        new Promise(resolve=>setTimeout(()=>resolve(false),2200)),
-     ]):Promise.resolve(false);
+     ]):proof?fetch(url+'/auth/v1/logout?scope=local',{
+       method:'POST',headers:{apikey:key,authorization:'Bearer '+proof.token},
+       credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)
+     }).then(r=>r.ok).catch(()=>false):Promise.resolve(false);
      void Promise.all([remote,sdkSignout]).then(([result,revoked])=>{
        const wasCleared=result?.data?.phase==='login';
        if(!wasCleared&&!revoked)setMessage('This view is signed out, but server sign-out could not be confirmed.');
@@ -246,7 +253,7 @@ function App(){
      const edgeSignal=sdkAttach?AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]):signal;
      const reply=await ownerRequest('session',{}, {signal:edgeSignal});
      if(signal?.aborted)return;
-     if(reply.status===401){if(!directRoute('/login/'))setPhase('login');return;}
+     if(reply.status===401&&!sdkAttach){if(!directRoute('/login/'))setPhase('login');return;}
      if(!reply.ok||!(sdkAttach?['inbox']:['start','challenge','inbox']).includes(reply.data.phase))throw Error();
      if(reply.data.phase==='inbox'){
        if(!Number.isInteger(reply.data.expires)||reply.data.expires*1000<=Date.now())throw Error();
@@ -257,7 +264,28 @@ function App(){
      setPhase(reply.data.phase);
    }catch{
      if(!signal?.aborted){
-       if(sdkAttach){setEdgeWorkspace(false);directRoute('/login/');setPhase('login');setMessage('Session check did not complete. You can still sign in.');}
+       if(sdkAttach){
+         setEdgeWorkspace(false);
+         try{
+           const proof=await loadReloadProof();
+           if(signal?.aborted)return;
+           if(proof){
+             const restored=createClient(url,key,{accessToken:async()=>proof.token,global:{
+               fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
+             }});
+             const allowed=await restored.rpc('agry_owner_inbox_page',{p_limit:1})
+               .abortSignal(AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]));
+             if(signal?.aborted)return;
+             if(!allowed.error&&Array.isArray(allowed.data)&&proof.expires>Date.now()){
+               tabProof.current=proof;setProofClient(restored);expiry.current=proof.expires;last.current=Date.now();
+               directRoute('/dashboard/');setPhase('inbox');return;
+             }
+             if(authError(allowed.error)||proof.expires<=Date.now())await clearReloadProof();
+           }
+         }catch{}
+         if(signal?.aborted)return;
+         directRoute('/login/');setPhase('login');
+       }
        else setError('Could not check your owner session. Try again.');
      }
    }
@@ -340,6 +368,9 @@ function App(){
      if(access.error){lock('Could not verify owner access to the inbox. Sign in to try again.');return;}
      let attachedExpiry;
      if(sdkAttach){
+       // Save a time-bounded, encrypted same-tab fallback after current owner MFA.
+       try{await saveReloadProof(session.data.session.access_token,session.data.session.expires_at*1000);}catch{}
+       if(!valid()){void clearReloadProof();return;}
        // Only the already-verified access JWT is sent; never the password,
        // authenticator code or refresh token. A failure leaves SDK MFA intact.
        try{
@@ -362,7 +393,7 @@ function App(){
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
  if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
    <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
- if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:sdkClient} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
+ if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
  const options={
   login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],
   start:['Set up your authenticator','Add an authenticator app to secure the AGRYDEV owner account. The inbox remains locked until verification is complete.'],

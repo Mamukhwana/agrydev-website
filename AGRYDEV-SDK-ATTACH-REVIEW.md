@@ -60,3 +60,16 @@ The harness maps only an ephemeral loopback owner host, mocks the provider
 locally, and never signs in to the live project or uses the existing browser
 profile. The test verifies genuine browser cookie attributes and the real
 SDK's restore/fallback network behavior.
+
+## Tab reload fallback
+
+If the cookie gateway does not restore an owner session, the signed-in tab can
+reuse the already-verified access token after reload for up to ten minutes from
+MFA, or until the provider token expires, whichever is sooner. The tab stores
+AES-GCM ciphertext only, with a non-extractable Web Crypto key kept in IndexedDB.
+No password, MFA code or refresh token is stored, and localStorage is unused.
+A restored tab must pass the same live owner RPC before revealing the dashboard;
+a revoked role/session, expired proof or invalid proof cannot restore access.
+Signing out removes the tab record and requests ordinary provider revocation.
+This fallback does not renew tokens, is not the 30-day trust feature, and does
+not promise protection against malicious same-origin JavaScript or extensions.
