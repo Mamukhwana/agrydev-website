@@ -46,6 +46,15 @@ function readAccess(token) {
   } catch { return null; }
 }
 
+// The protected provider RPC verifies signature, owner status, session and MFA.
+function sdkExpiryClaims(token) {
+  if (!validToken(token)) return null;
+  try {
+    const claims=JSON.parse(decode.decode(bytes(token.split('.')[1])));
+    return plain(claims)&&claims.aal==='aal2'&&Number.isSafeInteger(claims.exp)?claims:null;
+  } catch { return null; }
+}
+
 function aad(origin) { return encode.encode(origin+'|'+cookie); }
 async function importKey(value) {
   if (typeof value!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(value)) return null;
@@ -53,7 +62,7 @@ async function importKey(value) {
   return raw.length===32 && b64(raw)===value ?
     crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']) : null;
 }
-async function openCookie(request,key,origin,now) {
+async function openCookie(request,key,origin,now,sdkAttach=false) {
   const header=request.headers.get('cookie');
   if (!header||header.length>8192) return null;
   const matching=header.split(';').map(part=>part.trim())
@@ -65,7 +74,7 @@ async function openCookie(request,key,origin,now) {
   try {
     const serialized=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(value[1]),additionalData:aad(origin)},key,bytes(value[2]));
     const owner=JSON.parse(decode.decode(serialized));
-    const claims=readAccess(owner?.token);
+    const claims=sdkAttach?sdkExpiryClaims(owner?.token):readAccess(owner?.token);
     if (!plain(owner)||!claims||!Number.isSafeInteger(owner.expires)|| owner.expires<=now ||
         owner.expires>claims.exp|| (!['start','challenge','inbox'].includes(owner.phase)) ||
         (owner.phase==='inbox'?claims.aal!=='aal2':claims.aal!=='aal1') ||
@@ -191,7 +200,7 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
             ...(token?{authorization:'Bearer '+token}:{}),
             ...(body?{'content-type':'application/json'}:{})},
           ...(body?{body:JSON.stringify(body)}:{}),redirect:'error',
-          signal:AbortSignal.timeout(5000),
+          signal:AbortSignal.timeout(8000),
         });
         let data=null;
         if (res.ok&&res.status!==204) data=await res.json();
@@ -199,15 +208,13 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
       };
       const eligibility=token=>upstream('POST','/rest/v1/rpc/agry_may_enroll_owner_mfa',token,{});
       const page=(token,params)=>upstream('POST','/rest/v1/rpc/agry_owner_inbox_page',token,params);
-      const requestOwner=()=>openCookie(request,key,origin,now);
+      const requestOwner=()=>openCookie(request,key,origin,now,attachMode);
       const setOwner=async owner=>answer(200,{phase:owner.phase,...(owner.phase==='inbox'?{expires:owner.expires}:{} )},
         await seal(owner,key,origin));
       if(op==='attach'){
         if(!keys(input,'accessToken')||!validToken(input.accessToken))return malformed();
-        const token=input.accessToken, claims=readAccess(token);
-        if(!claims||claims.aal!=='aal2'||claims.exp<=now||
-           !Array.isArray(claims.amr)||!claims.amr.some(v=>v?.method==='totp'))
-          return denied(false);
+        const token=input.accessToken, claims=sdkExpiryClaims(token);
+        if(!claims||claims.exp<=now) return denied(false);
         // Never grant authority based on unverified decoded claims. The only
         // authenticating action here is the provider/PostgREST protected RPC.
         const allowed=await page(token,{p_limit:1});

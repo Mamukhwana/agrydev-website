@@ -44,6 +44,7 @@ try {
           chunks.push(chunk);
         }
         if(req.url==='/__owner-api/attach')attachedBodies.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        if(process.env.AGRY_ATTACH_SLOW==='1'&&['/__owner-api/attach','/__owner-api/session'].includes(req.url))await new Promise(resolve=>setTimeout(resolve,3200));
         const r=await f.worker.fetch(new Request(origin+req.url,{
           method:req.method,headers,...(n?{body:Buffer.concat(chunks)}:{}),
         }),{...environment,AGRY_OWNER_SESSION_MODE:'sdk-attach',
@@ -72,6 +73,7 @@ try {
     if(u.origin===local)return route.continue();
     if(u.origin===provider){
       const headers=await route.request().allHeaders();
+      if(process.env.AGRY_ATTACH_SLOW==='1')headers.apikey=environment.AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY;
       const cors={'access-control-allow-origin':local,'access-control-allow-methods':'GET,POST,OPTIONS',
         'access-control-allow-headers':headers['access-control-request-headers']||'*','cache-control':'no-store'};
       if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});

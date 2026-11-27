@@ -243,7 +243,7 @@ function App(){
    if(!edgeEnabled||!enabled)return;
    setPhase('bootstrap');setError('');setMessage('');
    try{
-     const edgeSignal=sdkAttach?AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(2500)]):signal;
+     const edgeSignal=sdkAttach?AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]):signal;
      const reply=await ownerRequest('session',{}, {signal:edgeSignal});
      if(signal?.aborted)return;
      if(reply.status===401){if(!directRoute('/login/'))setPhase('login');return;}
@@ -257,7 +257,7 @@ function App(){
      setPhase(reply.data.phase);
    }catch{
      if(!signal?.aborted){
-       if(sdkAttach){setEdgeWorkspace(false);directRoute('/login/');setPhase('login');}
+       if(sdkAttach){setEdgeWorkspace(false);directRoute('/login/');setPhase('login');setMessage('Session check did not complete. You can still sign in.');}
        else setError('Could not check your owner session. Try again.');
      }
    }
@@ -344,10 +344,13 @@ function App(){
        // authenticator code or refresh token. A failure leaves SDK MFA intact.
        try{
          const attached=await ownerRequest('attach',{accessToken:session.data.session.access_token},
-           {signal:AbortSignal.timeout(2500)});
+           {signal:AbortSignal.timeout(11000)});
          if(attached.ok&&attached.data.phase==='inbox'&&Number.isInteger(attached.data.expires))
            attachedExpiry=attached.data.expires*1000;
-       }catch{}
+         if(!attachedExpiry&&valid())setMessage('Signed in. This browser session could not be saved for refresh.');
+       }catch{
+         if(valid())setMessage('Signed in. This browser session could not be saved for refresh.');
+       }
        if(!valid())return;
        setEdgeWorkspace(false);directRoute('/dashboard/');
      }
