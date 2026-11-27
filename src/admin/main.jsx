@@ -9,6 +9,8 @@ import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.j
 const url='https://qjfjbfwuvwyholifdaon.supabase.co';
 const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
 const cookieSession=import.meta.env.VITE_AGRY_ADMIN_COOKIE_SESSION==='1';
+const sdkAttach=import.meta.env.VITE_AGRY_ADMIN_SDK_ATTACH==='1';
+const edgeEnabled=cookieSession||sdkAttach;
 const enabled=import.meta.env.VITE_AGRY_ADMIN_ENABLE==='1' && (cookieSession||/^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key||''));
 function ownerRequest(op,input={},options={}){
   return fetch('/__owner-api/'+op,{
@@ -18,6 +20,10 @@ function ownerRequest(op,input={},options={}){
 }
 const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics'};
 const directRoute=next=>{
+  if(sdkAttach&&window.location.pathname!==next){
+    window.history.replaceState(null,'',next);
+    return false; // Preserve the confirmed SDK session in this tab.
+  }
   if(cookieSession&&window.location.pathname!==next){
     window.location.replace(next);
     return true;
@@ -29,7 +35,7 @@ const cookieClient={rpc(name,input){return {abortSignal:async signal=>{
   const reply=await ownerRequest(rpcCalls[name],input,{signal});
   return reply.ok?{data:reply.data.data}:{error:{status:reply.status}};
 }};}};
-const client=enabled ? cookieSession?cookieClient:createClient(url,key,{
+const sdkClient=enabled&&!cookieSession ? createClient(url,key,{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'},
   global:{fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})}
 }) : null;
@@ -64,7 +70,7 @@ function VerifyForm({busy,onVerify}){
    <Action type="submit" disabled={busy}>{busy?'Verifying…':'Verify code'} <Check size={18} aria-hidden="true"/></Action>
  </form>;
 }
-function SubmissionDetail({reference,onClose,onLock}){
+function SubmissionDetail({reference,onClose,onLock,client}){
  const dialog=useRef(null);
  const [record,setRecord]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(true);
  useEffect(()=>{
@@ -83,7 +89,7 @@ function SubmissionDetail({reference,onClose,onLock}){
      setRecord(data[0]);
    }).catch(()=>{if(!stop.signal.aborted){setBusy(false);setError('Could not load the submission. Close this panel and try again.');}});
    return ()=>stop.abort();
- },[reference,onLock]);
+ },[reference,onLock,client]);
  return <dialog ref={dialog} onCancel={onClose} aria-labelledby="submission-heading"><div className="dialog-head"><div><span className="eyebrow">Read-only record</span><h2 id="submission-heading">{reference}</h2></div><button type="button" className="square" onClick={onClose} aria-label="Close submission"><X size={20} aria-hidden="true"/></button></div>
  <div className="dialog-body">
    {busy&&<p role="status">Loading submission…</p>}{error&&<p className="error" role="alert">{error}</p>}
@@ -91,7 +97,7 @@ function SubmissionDetail({reference,onClose,onLock}){
  </div></dialog>;
 }
 function authError(e){return Boolean(e&&(e.code==='42501'||e.code==='PGRST301'||e.code==='PGRST302'||e.status===401||e.status===403));}
-function InboxView({onLock}){
+function InboxView({onLock,client}){
  const [kind,setKind]=useState(''),[cursors,setCursors]=useState([null]),[rows,setRows]=useState([]),[busy,setBusy]=useState(true),[error,setError]=useState(''),[view,setView]=useState(null),[refresh,setRefresh]=useState(0);
  const cursor=cursors[cursors.length-1];
  const trigger=useRef(null);
@@ -108,7 +114,7 @@ function InboxView({onLock}){
      setRows(Array.isArray(data)?data:[]);
    }).catch(()=>{if(!stop.signal.aborted){setBusy(false);setError('Could not load the inbox. Check your connection and retry.');}});
    return ()=>stop.abort();
- },[kind,cursor,refresh,onLock]);
+ },[kind,cursor,refresh,onLock,client]);
  const close=()=>{setView(null);requestAnimationFrame(()=>trigger.current?.focus());};
  return <>
        <section className="card" aria-labelledby="received-title"><div className="card-head"><div><h2 id="received-title">Incoming submissions</h2><p>Newest first · South Africa Standard Time</p></div><div className="tools">
@@ -121,10 +127,10 @@ function InboxView({onLock}){
        :<p className="card-note" role="status">No submissions found for this filter.</p>)}
        <div className="pager"><button className="secondary" disabled={busy||cursors.length===1} onClick={()=>{setRows([]);setBusy(true);setCursors(xs=>xs.slice(0,-1));}}><ArrowLeft size={15} aria-hidden="true"/> Previous</button><span aria-live="polite">Page {cursors.length}</span><button className="secondary" disabled={busy||rows.length<=pageSize} onClick={()=>{const next=rows[pageSize-1];setRows([]);setBusy(true);setCursors(xs=>[...xs,next]);}}>Next <ArrowRight size={15} aria-hidden="true"/></button></div>
        </section>
-   {view&&<SubmissionDetail reference={view} onClose={close} onLock={onLock}/>}
+   {view&&<SubmissionDetail reference={view} onClose={close} onLock={onLock} client={client}/>}
  </>;
 }
-function Workspace({onLock,onSignOut}){
+function Workspace({onLock,onSignOut,client}){
  const [page,setPage]=useState('overview');
  const heading=useRef(null);
  const current=nav.find(x=>x.key===page)??nav[0];
@@ -152,8 +158,8 @@ function Workspace({onLock,onSignOut}){
      <div className="top-actions"><span className="verified"><ShieldCheck size={17} aria-hidden="true"/> Two-step verified</span><button className="secondary" type="button" onClick={onSignOut}><LogOut size={17} aria-hidden="true"/> Sign out</button></div></header>
     <main id="content" tabIndex="-1" className="content">
      <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / ADMIN</p><h1 ref={heading} tabIndex="-1">{current.title}</h1><p className="intro">{subtitles[page]}</p></div>
-     {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={SubmissionDetail} formatTime={formatTime} types={types}/>
-       :page==='inbox'?<InboxView onLock={onLock}/>
+     {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={props=><SubmissionDetail {...props} client={client}/>} formatTime={formatTime} types={types}/>
+       :page==='inbox'?<InboxView onLock={onLock} client={client}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
     <footer><span>AGRYDEV · Operations workspace</span><a href={publicSite}>Back to the AGRYDEV website</a></footer>
@@ -161,16 +167,37 @@ function Workspace({onLock,onSignOut}){
  </div>;
 }
 function App(){
- const [phase,setPhase]=useState(cookieSession?'bootstrap':'login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ const [phase,setPhase]=useState(edgeEnabled?'bootstrap':'login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
  // Preserve the existing separate route semantics for the legacy build.
  useEffect(()=>{
-   if(cookieSession||!/^(?:\/login|\/dashboard)\/?$/.test(window.location.pathname))return;
+   if(edgeEnabled||!/^(?:\/login|\/dashboard)\/?$/.test(window.location.pathname))return;
    const route=phase==='inbox'?'/dashboard/':'/login/';
    if(window.location.pathname!==route)window.history.replaceState(null,'',route);
  },[phase]);
+ const sdkHeld=useRef(false);
+ const [edgeWorkspace,setEdgeWorkspace]=useState(cookieSession);
  const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
  const lock=React.useCallback((why='')=>{
    epoch.current++;locked.current=true;expiry.current=0;setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
+   if(sdkAttach){
+     const hadSdk=sdkHeld.current;sdkHeld.current=false;setEdgeWorkspace(false);
+     const remote=ownerRequest('signout',{}, {keepalive:true,signal:AbortSignal.timeout(3000)})
+       .catch(()=>null);
+     const sdkSignout=hadSdk?Promise.race([
+       sdkClient.auth.signOut({scope:'local'}).then(r=>!r.error).catch(()=>false),
+       new Promise(resolve=>setTimeout(()=>resolve(false),2200)),
+     ]):Promise.resolve(false);
+     void Promise.all([remote,sdkSignout]).then(([result,revoked])=>{
+       const wasCleared=result?.data?.phase==='login';
+       if(!wasCleared&&!revoked)setMessage('This view is signed out, but server sign-out could not be confirmed.');
+       if(hadSdk&&!revoked){
+         // Discard any unresolved in-memory SDK credentials, without restoring
+         // from this view. On the next page the server still checks its cookie.
+         window.location.replace('/login/');
+       }else directRoute('/login/');
+     }).finally(()=>{locked.current=false;setBusy(false);});
+     return;
+   }
    if(cookieSession){
      void ownerRequest('signout',{}, {keepalive:true})
        .then(result=>{
@@ -190,7 +217,7 @@ function App(){
    }
    // A fresh SDK instance is required even when revocation cannot reach Supabase.
    // This instance stores no session in local/session storage.
-   void Promise.race([client?.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(()=>r({timedOut:true}),1400))])
+   void Promise.race([sdkClient?.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(()=>r({timedOut:true}),1400))])
      .then(result=>{if(result?.timedOut||result?.error)window.location.replace(window.location.pathname);})
      .catch(()=>{window.location.replace(window.location.pathname);})
      .finally(()=>{locked.current=false;setBusy(false);});
@@ -213,25 +240,30 @@ function App(){
  },[phase,lock]);
 
  const restore=React.useCallback(async signal=>{
-   if(!cookieSession||!enabled)return;
+   if(!edgeEnabled||!enabled)return;
    setPhase('bootstrap');setError('');setMessage('');
    try{
-     const reply=await ownerRequest('session',{}, {signal});
+     const edgeSignal=sdkAttach?AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(2500)]):signal;
+     const reply=await ownerRequest('session',{}, {signal:edgeSignal});
      if(signal?.aborted)return;
      if(reply.status===401){if(!directRoute('/login/'))setPhase('login');return;}
-     if(!reply.ok||!['start','challenge','inbox'].includes(reply.data.phase))throw Error();
+     if(!reply.ok||!(sdkAttach?['inbox']:['start','challenge','inbox']).includes(reply.data.phase))throw Error();
      if(reply.data.phase==='inbox'){
        if(!Number.isInteger(reply.data.expires)||reply.data.expires*1000<=Date.now())throw Error();
        expiry.current=reply.data.expires*1000;last.current=Date.now();
+       setEdgeWorkspace(true);
      }
      if(directRoute(reply.data.phase==='inbox'?'/dashboard/':'/login/'))return;
      setPhase(reply.data.phase);
    }catch{
-     if(!signal?.aborted)setError('Could not check your owner session. Try again.');
+     if(!signal?.aborted){
+       if(sdkAttach){setEdgeWorkspace(false);directRoute('/login/');setPhase('login');}
+       else setError('Could not check your owner session. Try again.');
+     }
    }
  },[]);
  useEffect(()=>{
-   if(!cookieSession||!enabled)return;
+   if(!edgeEnabled||!enabled)return;
    const ctrl=new AbortController();
    void restore(ctrl.signal);
    return ()=>ctrl.abort();
@@ -254,13 +286,13 @@ function App(){
        if(!reply.ok||!['start','challenge'].includes(reply.data.phase))throw Error();
        last.current=Date.now();setPhase(reply.data.phase);return;
      }
-     const {data,error:e}=await client.auth.signInWithPassword({email,password});
+     const {data,error:e}=await sdkClient.auth.signInWithPassword({email,password});
      if(!valid())return;if(e||!data.session)throw Error();
-     remember(data.session);
-     const access=await client.rpc('agry_may_enroll_owner_mfa');
+     sdkHeld.current=true;remember(data.session);
+     const access=await sdkClient.rpc('agry_may_enroll_owner_mfa');
      if(!valid())return;
      if(access.error||access.data!==true){lock('This account does not have access to the owner workspace.');return;}
-     const factors=await client.auth.mfa.listFactors();
+     const factors=await sdkClient.auth.mfa.listFactors();
      if(!valid())return;if(factors.error)throw Error();
      const verified=factors.data.totp.find(f=>f.status==='verified');
      if(verified){setFactor({id:verified.id});setPhase('challenge');}
@@ -277,7 +309,7 @@ function App(){
        setFactor({secret:reply.data.secret,qr:dataQr(reply.data.qr)});
        setPhase('enroll');return;
      }
-     const {data,error:e}=await client.auth.mfa.enroll({factorType:'totp',issuer:'AGRYDEV',friendlyName:'AGRYDEV owner '+new Date().toISOString().slice(0,19)});
+     const {data,error:e}=await sdkClient.auth.mfa.enroll({factorType:'totp',issuer:'AGRYDEV',friendlyName:'AGRYDEV owner '+new Date().toISOString().slice(0,19)});
      if(!valid())return;if(e||!data?.id||!data.totp?.secret)throw Error();
      setFactor({id:data.id,secret:data.totp.secret,qr:dataQr(data.totp.qr_code)});
      setPhase('enroll');
@@ -295,24 +327,39 @@ function App(){
        expiry.current=reply.data.expires*1000;last.current=Date.now();
        setFactor(null);if(!directRoute('/dashboard/'))setPhase('inbox');return;
      }
-     const {error:e}=await client.auth.mfa.challengeAndVerify({factorId:factor.id,code});
+     const {error:e}=await sdkClient.auth.mfa.challengeAndVerify({factorId:factor.id,code});
      if(!valid())return;if(e)throw Error();
-     const [level,session]=await Promise.all([client.auth.mfa.getAuthenticatorAssuranceLevel(),client.auth.getSession()]);
+     const [level,session]=await Promise.all([sdkClient.auth.mfa.getAuthenticatorAssuranceLevel(),sdkClient.auth.getSession()]);
      if(!valid())return;
      if(level.error||level.data?.currentLevel!=='aal2'||session.error||!session.data.session){
        lock('Two-step verification could not be checked. Sign in to try again.');return;
      }
      // An actual protected read verifies the server's role, assurance and active-factor rules.
-     const access=await client.rpc('agry_owner_inbox_page',{p_limit:1});
+     const access=await sdkClient.rpc('agry_owner_inbox_page',{p_limit:1});
      if(!valid())return;
      if(access.error){lock('Could not verify owner access to the inbox. Sign in to try again.');return;}
-     remember(session.data.session);setFactor(null);setPhase('inbox');
+     let attachedExpiry;
+     if(sdkAttach){
+       // Only the already-verified access JWT is sent; never the password,
+       // authenticator code or refresh token. A failure leaves SDK MFA intact.
+       try{
+         const attached=await ownerRequest('attach',{accessToken:session.data.session.access_token},
+           {signal:AbortSignal.timeout(2500)});
+         if(attached.ok&&attached.data.phase==='inbox'&&Number.isInteger(attached.data.expires))
+           attachedExpiry=attached.data.expires*1000;
+       }catch{}
+       if(!valid())return;
+       setEdgeWorkspace(false);directRoute('/dashboard/');
+     }
+     remember(session.data.session);
+     if(attachedExpiry)expiry.current=attachedExpiry;
+     setFactor(null);setPhase('inbox');
    },'That code could not be verified. Check your authenticator and try the next code.');
  }
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
  if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
    <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
- if(phase==='inbox')return <Workspace onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
+ if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:sdkClient} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
  const options={
   login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],
   start:['Set up your authenticator','Add an authenticator app to secure the AGRYDEV owner account. The inbox remains locked until verification is complete.'],

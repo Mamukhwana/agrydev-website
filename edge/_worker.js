@@ -13,7 +13,7 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32};
+const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -39,7 +39,7 @@ function readAccess(token) {
   if (!validToken(token)) return null;
   try {
     const claims=JSON.parse(decode.decode(bytes(token.split('.')[1])));
-    return plain(claims) && claims.iss===project+'/auth/v1' && claims.aud==='authenticated' &&
+    return plain(claims) && claims.iss===project+'/auth/v1' && (claims.aud==='authenticated'||(Array.isArray(claims.aud)&&claims.aud.length===1&&claims.aud[0]==='authenticated')) &&
       claims.role==='authenticated' && claims.is_anonymous===false && isRef(claims.sub) &&
       isRef(claims.session_id) && Number.isSafeInteger(claims.exp) &&
       ['aal1','aal2'].includes(claims.aal) ? claims : null;
@@ -167,7 +167,9 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
     const origin=uri.origin;
     if (!uri.pathname.startsWith(prefix)) return null;
     const op=uri.pathname.slice(prefix.length);
-    if (!Object.hasOwn(limits,op)||origin!==ownerOrigin|| uri.search||uri.hash||
+    const attachMode=env?.AGRY_OWNER_SESSION_MODE==='sdk-attach';
+    if ((op==='attach'&&!attachMode)||(attachMode&&['login','enroll','verify'].includes(op))||
+        !Object.hasOwn(limits,op)||origin!==ownerOrigin|| uri.search||uri.hash||
         request.method!=='POST'||env?.AGRY_OWNER_SESSION_ENABLE!=='1') {
       return answer(404,{error:'not_found'});
     }
@@ -185,6 +187,7 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
       const upstream=async(method,path,token,body)=>{
         const res=await fetchProvider(project+path,{
           method,headers:{apikey:providerKey,accept:'application/json',
+            ...(path.startsWith('/auth/v1/')?{'x-supabase-api-version':'2024-01-01'}:{}),
             ...(token?{authorization:'Bearer '+token}:{}),
             ...(body?{'content-type':'application/json'}:{})},
           ...(body?{body:JSON.stringify(body)}:{}),redirect:'error',
@@ -199,6 +202,18 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
       const requestOwner=()=>openCookie(request,key,origin,now);
       const setOwner=async owner=>answer(200,{phase:owner.phase,...(owner.phase==='inbox'?{expires:owner.expires}:{} )},
         await seal(owner,key,origin));
+      if(op==='attach'){
+        if(!keys(input,'accessToken')||!validToken(input.accessToken))return malformed();
+        const token=input.accessToken, claims=readAccess(token);
+        if(!claims||claims.aal!=='aal2'||claims.exp<=now||
+           !Array.isArray(claims.amr)||!claims.amr.some(v=>v?.method==='totp'))
+          return denied(false);
+        // Never grant authority based on unverified decoded claims. The only
+        // authenticating action here is the provider/PostgREST protected RPC.
+        const allowed=await page(token,{p_limit:1});
+        if(!allowed.ok)return authFault(allowed.status)?denied(false):unavailable();
+        return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
+      }
       if (op==='login'){
         if (!keys(input,'email','password')||typeof input.email!=='string'||input.email.length>254||
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)||typeof input.password!=='string'||
@@ -311,7 +326,7 @@ return {async fetch(request,env){
   if (nav&&path==='/'&&url.origin===ownerOrigin) return redirect(publicSite);
   const dashboard=['/dashboard','/dashboard/','/dashboard/index.html'].includes(path);
   const login=['/login','/login/','/login/index.html','/admin.html','/admin','/admin/'].includes(path);
-  if (nav&&dashboard&&url.origin===ownerOrigin) {
+  if (nav&&dashboard&&url.origin===ownerOrigin&&env.AGRY_OWNER_SESSION_MODE!=='sdk-attach') {
     let session=null;
     try {
       if (env.AGRY_OWNER_SESSION_ENABLE==='1') {
@@ -325,8 +340,9 @@ return {async fetch(request,env){
   if (!dashboard&&!login) return page;
   const headers=new Headers(page.headers);
   for (const [name,value] of Object.entries(noCache)) headers.set(name,value);
+  const connect=env.AGRY_OWNER_SESSION_MODE==='sdk-attach'?"'self' "+project:"'self'";
   headers.set('content-security-policy',
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
   return new Response(page.body,{status:page.status,headers});
 }};
 }

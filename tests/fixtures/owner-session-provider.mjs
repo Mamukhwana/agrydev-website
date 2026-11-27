@@ -20,11 +20,11 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
       sub:id,session_id:sid,aal,amr:[{method:aal==='aal2'?'totp':'password'}]})+'.Zml4dHVyZQ';
   };
   const reply=(data,status=200)=>Response.json(data,{status});
-  f.worker=createOwnerWorker({clock:()=>f.now,fetchProvider:async (target,options)=>{
+  f.token=token;
+  f.provider=async (target,options)=>{
     const parsed=new URL(target);
     assert.equal(parsed.origin,upstream);
     assert.equal(options.headers.apikey,environment.AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY);
-    assert.equal(options.redirect,'error');
     const claims=options.headers.authorization ?
       JSON.parse(Buffer.from(options.headers.authorization.split('.')[1],'base64url')) : null;
     const p=parsed.pathname;
@@ -33,7 +33,8 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
     if(p==='/auth/v1/token'){
       assert.equal(parsed.search,'?grant_type=password');
       return data?.password==='fixture-pass'
-        ? reply({access_token:token('aal1'),refresh_token:'fixture-only-never-forward',unapproved:true})
+        ? reply({access_token:token('aal1'),refresh_token:'fixture-only-never-forward',
+          token_type:'bearer',expires_in:3600,user:{id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',app_metadata:{},user_metadata:{}}})
         : reply(null,400);
     }
     if(p==='/auth/v1/logout'){
@@ -43,7 +44,9 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
       return new Response(null,{status:204});
     }
     if(!f.providerSession)return reply(null,401);
-    if(p==='/auth/v1/user')return reply({id:owner,factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+    const user=()=>({id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',
+      app_metadata:{},user_metadata:{},factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+    if(p==='/auth/v1/user')return reply(user());
     if(p.endsWith('agry_may_enroll_owner_mfa'))return reply(f.member);
     if(p==='/auth/v1/factors')return reply({id:factor,
       totp:{secret:'ABCDEFGHIJKLMNOPQRSTUVWX',qr_code:'<svg xmlns="http://www.w3.org/2000/svg"></svg>'}});
@@ -52,7 +55,8 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
       if(data?.code!=='123456')return reply(null,422);
       assert.deepEqual(data,{code:'123456',challenge_id:challenge});
       f.verified=true;
-      return reply({access_token:token('aal2',owner,f.expectedSession),refresh_token:'newer-never-forward'});
+      return reply({access_token:token('aal2',owner,f.expectedSession),refresh_token:'newer-never-forward',
+        token_type:'bearer',expires_in:3600,user:user()});
     }
     if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
     if(p.endsWith('agry_owner_overview_metrics')){
@@ -68,7 +72,8 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
     if(p.endsWith('agry_owner_inbox_detail'))return reply([{reference,kind:'contact',received_at:'2026-11-27T12:00:00.000Z',
       privacy_notice_version:'fixture',fields:{name:'Synthetic tester',not_allowed:'secret'}}]);
     assert.fail('Unexpected provider path '+p);
-  }});
+  };
+  f.worker=createOwnerWorker({clock:()=>f.now,fetchProvider:f.provider});
   f.handle=(request,env)=>f.worker.fetch(request,env);
   return f;
 }

@@ -5,7 +5,7 @@ const target=process.argv[2];
 if(!target||process.argv.length!==3)throw Error('Pass one new output directory.');
 const out=resolve(target);
 const html=await readFile('dist/admin.html','utf8');
-if(!html.includes("connect-src 'self';")||!html.includes('src="/assets/')){
+if(!html.includes("connect-src 'self'")||!html.includes('src="/assets/')){
   throw Error('Build the opted-in owner cookie mode before packaging.');
 }
 await mkdir(out,{recursive:false});
