@@ -49,18 +49,18 @@ const errorMessage = (status) => status===429 ? 'Too many attempts. Wait a momen
 
 const titles = {contact:'Send an enquiry',registration:'Farmers Club & programme registration',partnership:'Corporate & ESD partnership enquiry'};
 
-function Field({name,label,type='text',options,required=false,initial='',autoComplete,maxLength=160,min,max,wide=false}) {
+function Field({name,label,type='text',options,required=false,autoComplete,maxLength=160,min,max,wide=false}) {
  const id=useId();
  return <div className={wide?'agry-field agry-field-wide':'agry-field'}>
   <label htmlFor={id}>{label}{required&&<span aria-hidden="true"> *</span>}</label>
-  {options ? <select id={id} name={name} required={required} defaultValue={initial}>
-    <option value="">Select an option</option>{options.map(x=><option key={x}>{x}</option>)}
+  {options ? <select id={id} name={name} required={required} defaultValue="">
+    <option value="" disabled={required}>Select option</option>{options.map(x=><option key={x}>{x}</option>)}
   </select> : type==='textarea' ? <textarea id={id} name={name} required={required} maxLength={maxLength} rows={4}/> :
   <input id={id} name={name} type={type} required={required} autoComplete={autoComplete} min={min} max={max} maxLength={type==='number'?undefined:maxLength}/>}
  </div>;
 }
 
-function EmailEnquiryDraft({kind,context,mail,mailTo}){
+function EmailEnquiryDraft({kind,mail,mailTo}){
  const [draft,setDraft]=useState(null);
  const box=useRef(null);
  useEffect(()=>{if(draft)box.current?.focus();},[draft]);
@@ -73,12 +73,11 @@ function EmailEnquiryDraft({kind,context,mail,mailTo}){
   const url=mailTo+'&body='+encodeURIComponent(body);
   setDraft({body,url:url.length<=1900?url:mailTo,copyNeeded:url.length>1900});
  };
- const pretrack=tracks.includes(context)?context:context.includes('Farmers Club')?tracks[1]:tracks[0];
  return <form className="agry-enquiry-form" onSubmit={prepare} onChange={()=>setDraft(null)}>
   <p className="agry-form-note">Online submissions aren’t active yet. Fill this in to prepare an email to AGRYDEV. This website does not save or send these details.</p>
   <div className="agry-fields">
    <Field name="name" label="Full name" autoComplete="name" maxLength={90} required/>
-   {kind==='registration'&&<Field name="track" label="Programme" options={tracks} required initial={pretrack}/>}
+   {kind==='registration'&&<Field name="track" label="Programme" options={tracks} required/>}
    {kind==='partnership'&&<Field name="organisation" label="Organisation" autoComplete="organization" maxLength={100} required/>}
    <Field name="message" label={kind==='registration'?'What would you like us to know? (optional)':'How can we help?'} type="textarea" maxLength={480} required={kind==='contact'} wide/>
   </div>
@@ -101,7 +100,7 @@ export function EnquiryForm({kind, context=''}) {
  useEffect(()=>{if(receipt)outcome.current?.focus();},[receipt]);
  const mail=contactMail[kind];
  const mailTo='mailto:'+mail+'?subject='+encodeURIComponent('Enquiry: '+(context||titles[kind]));
- if(!enabled) return <EmailEnquiryDraft key={kind+':'+context} {...{kind,context,mail,mailTo}}/>;
+ if(!enabled) return <EmailEnquiryDraft key={kind+':'+context} {...{kind,mail,mailTo}}/>;
  if(receipt) return <div role="status" tabIndex={-1} ref={outcome} className="agry-enquiry-fallback">
    <strong>Submission received</strong><p>Your reference is {receipt}. Save it for your records. No automatic confirmation email will be sent.</p>
  </div>;
@@ -132,11 +131,10 @@ export function EnquiryForm({kind, context=''}) {
    busy.current=false;setPhase('idle');setToken('');setAttempt(n=>n+1);
   }
  };
- const pretrack=tracks.includes(context)?context:context.includes('Farmers Club')?tracks[1]:tracks[0];
  return <form className="agry-enquiry-form" onSubmit={submit} aria-busy={phase==='sending'}>
    <p className="agry-form-note">Fields marked * are required.</p>
    <div className="agry-fields">
-    {kind==='registration'&&<Field name="track" label="Select Program Track" options={tracks} required initial={pretrack} wide/>}
+    {kind==='registration'&&<Field name="track" label="Select Program Track" options={tracks} required wide/>}
     {kind==='partnership'&&<Field name="organization" label="Organization / Institution" autoComplete="organization" required wide/>}
     <Field name="name" label={kind==='partnership'?'Contact Person':'Full Name & Surname'} autoComplete="name" maxLength={120} required/>
     <Field name="email" label={kind==='partnership'?'Corporate Email':'Email address'} type="email" autoComplete="email" maxLength={254} required/>
@@ -145,7 +143,7 @@ export function EnquiryForm({kind, context=''}) {
     {kind==='registration'&&<>
       <Field name="age" label="Age (optional)" type="number" min={18} max={120}/>
       <Field name="location" label="City / Province" autoComplete="address-level2"/>
-      <Field name="category" label="Farmer / Applicant Category" options={categories} initial={categories.includes(context)?context:''}/>
+      <Field name="category" label="Farmer / Applicant Category" options={categories}/>
       <Field name="stage" label="Current Commercial Stage" options={['Ideation / Pre-Launch','Active Grower — Informal','Registered Agribusiness (CIPC)']}/>
       <Field name="landAccess" label="Land / Growing Space Access" options={['Yes — Urban Backyard / Rooftop','Yes — Owned Agricultural Land','Yes — Leased / Tribal / Municipal','No — Seeking Shared Hub Access']}/>
       <Field name="growingSize" label="Current Growing Area" maxLength={80}/>
@@ -159,7 +157,7 @@ export function EnquiryForm({kind, context=''}) {
     </>}
     {kind==='partnership'&&<>
       <Field name="role" label="Role / Title" autoComplete="organization-title" maxLength={120}/>
-      <Field name="partnershipType" label="Partnership Interest" options={partnershipTypes} initial={partnershipTypes.includes(context)?context:''} required/>
+      <Field name="partnershipType" label="Partnership Interest" options={partnershipTypes} required/>
       <Field name="cohortScale" label="Target Cohort Scale" options={['10 – 25 Youth / Emerging Growers','25 – 50 Youth / Emerging Growers','50 – 150+ Multi-Province Cohort','Summit Title / Deal Room Sponsorship']}/>
       <Field name="meetingFormat" label="Preferred Meeting Format" options={['West Tower, Nelson Mandela Square (Sandton HQ)','Executive Video Briefing (MS Teams / Zoom)']}/>
       <Field name="message" label="Briefing Notes" type="textarea" maxLength={2000} wide/>
