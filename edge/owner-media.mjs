@@ -191,15 +191,18 @@ async function existingBytes(bucket,key,record,digest){
 }
 // rpc(name, params) is provided by the owner worker: pinned provider, verified
 // current owner token only. All RPCs also recheck membership/AAL2 in PostgreSQL.
-export async function handleOwnerMedia(request,env,{origin,session,rpc,checkedBearer=false}){
+export async function handleOwnerMedia(request,env,{origin,session,rpc,checkedBearer=false,browserInline=false}){
  const u=new URL(request.url), op=u.pathname.slice('/__owner-api/'.length);
  if(!isOwnerMediaAction(op)||env?.AGRY_OWNER_MEDIA_ENABLE!=='1'||env?.AGRY_OWNER_SESSION_ENABLE!=='1'||u.origin!==origin
    ||u.search||u.hash||request.method!=='POST')return missing();
- if(request.headers.get('origin')!==origin||request.headers.get('x-agry-owner-request')!=='1'||(request.headers.has('authorization')&&!checkedBearer)||
-   request.headers.has('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin')return reply(403,{error:'denied'});
+ // The browser reuses only the file-validation logic through an in-memory
+ // call. Its actual network calls still go through the pinned, owner-only DB
+ // RPCs. The server never sets browserInline for any incoming HTTP request.
+ if(!browserInline&&(request.headers.get('origin')!==origin||request.headers.get('x-agry-owner-request')!=='1'||(request.headers.has('authorization')&&!checkedBearer)||
+   request.headers.has('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin'))return reply(403,{error:'denied'});
  if(session?.phase!=='inbox'||session?.claims?.aal!=='aal2'||!uuid.test(session?.claims?.sub||''))return denied();
  const bucket=env.AGRY_OWNER_MEDIA_BUCKET,mode=env.AGRY_OWNER_MEDIA_STORAGE;
- if(!['r2','supabase-inline'].includes(mode)||mode==='r2'&&(typeof bucket?.put!=='function'||typeof bucket?.get!=='function')||typeof rpc!=='function')return unavailable();
+ if(!['r2','supabase-inline'].includes(mode)||browserInline&&mode!=='supabase-inline'||mode==='r2'&&(typeof bucket?.put!=='function'||typeof bucket?.get!=='function')||typeof rpc!=='function')return unavailable();
  const maxUpload=mode==='r2'?MAX:inlineMax;
  const owner=session.claims.sub;
  const db=(n,p)=>rpc('agry_owner_media_'+n,p);

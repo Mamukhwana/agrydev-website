@@ -126,7 +126,8 @@ try {
   if(noCookie){
     assert.equal(cookies.length,0);
       await p.getByRole('button',{name:'Media library',exact:true}).click();
-  await p.getByText('There are no uploaded images yet.',{exact:true}).waitFor();
+  try{await p.getByText('There are no uploaded images yet.',{exact:true}).waitFor({timeout:6000});}
+  catch(e){console.error('Private list fixture failure:',(await p.locator('main').innerText().catch(()=>'' )).split('\n').slice(0,20),sdkCalls.slice(-15),errors);throw e;}
   const png = Array.from(await readFile(new URL('../fixtures/synthetic.png',import.meta.url)));
   const transferred = await p.evaluateHandle(bytes=>{
     const data=new DataTransfer();
