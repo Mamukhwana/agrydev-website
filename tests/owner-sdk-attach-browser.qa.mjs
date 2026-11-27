@@ -90,6 +90,8 @@ try {
         ...(route.request().postData()?{body:route.request().postData()}:{}),redirect:'error'});
       return route.fulfill({status:reply.status,headers:{...Object.fromEntries(reply.headers),...cors},body:await reply.text()});
     }
+    if(u.href==='https://mamukhwana.github.io/agrydev-website/')
+      return route.fulfill({contentType:'text/html',body:'<h1>Public AGRYDEV fixture</h1>'});
     external.push(u.origin);return route.abort();
   });
   const p=await context.newPage();
@@ -160,6 +162,21 @@ try {
   assert.deepEqual(Object.keys(attachedBodies[0]),['accessToken']);
   assert.ok(!JSON.stringify(attachedBodies[0]).includes('fixture-pass')&&
     !JSON.stringify(attachedBodies[0]).includes('newer-never-forward'));
+  // Even if an active owner browses directly to the login URL, restore first and
+  // replace it with the dashboard. The owner-facing view never frames private data.
+  await p.goto(local+'/login/');
+  await at('/dashboard/');
+  await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  await p.getByRole('link',{name:'Back to the AGRYDEV website'}).first().click();
+  await at('/site/');
+  const toolbar=p.getByRole('navigation',{name:'Admin toolbar'});
+  await toolbar.waitFor();
+  await p.frameLocator('iframe[title="AGRYDEV public website"]').getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
+  await p.reload();
+  await toolbar.waitFor();
+  await toolbar.getByRole('link',{name:'Dashboard'}).click();
+  await at('/dashboard/');
+  await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   const cookies=await context.cookies(local);
   const proofStorage=await p.evaluate(()=>({cookies:document.cookie,local:localStorage.length,box:JSON.parse(sessionStorage.getItem('agry.owner.reload.v1'))}));
   assert.equal(proofStorage.cookies,'');assert.equal(proofStorage.local,0);
@@ -207,6 +224,10 @@ try {
     await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
     assert.ok(denied.some(([path,status])=>path==='/__owner-api/session'&&status===401));
   }
+  await p.goto(local+'/site/');
+  await p.waitForURL('https://mamukhwana.github.io/agrydev-website/');
+  await p.getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
+  assert.equal(await p.getByRole('navigation',{name:'Admin toolbar'}).count(),0);
   assert.deepEqual(errors,[]);
   assert.deepEqual(external,[]);
   console.log('AGRYDEV SDK/MFA attach browser verified; worker off='+workerOff);

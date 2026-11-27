@@ -135,7 +135,19 @@ function InboxView({onLock,client}){
    {view&&<SubmissionDetail reference={view} onClose={close} onLock={onLock} client={client}/>}
  </>;
 }
+function OwnerSite({onSignOut}){
+ return <div className="owner-site-shell">
+   <nav className="owner-site-bar" aria-label="Admin toolbar">
+     <strong>AGRYDEV <span>· Admin</span></strong>
+     <div><a href="/dashboard/">Dashboard</a><button type="button" onClick={onSignOut}>Sign out</button></div>
+   </nav>
+   <iframe title="AGRYDEV public website" src={publicSite} referrerPolicy="no-referrer"
+     sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"/>
+   <noscript><a href={publicSite}>Open the AGRYDEV website</a></noscript>
+ </div>;
+}
 function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
+ const siteHref=edgeEnabled?'/site/':publicSite;
  const [page,setPage]=useState('overview');
  const heading=useRef(null);
  const current=nav.find(x=>x.key===page)??nav[0];
@@ -156,7 +168,7 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
       </button>
      </React.Fragment>)}
     </nav></div>
-    <div className="side-footer"><p className="side-status"><span/> Owner workspace</p><a href={publicSite}>Back to the AGRYDEV website</a></div>
+    <div className="side-footer"><p className="side-status"><span/> Owner workspace</p><a href={siteHref}>Back to the AGRYDEV website</a></div>
    </aside>
    <div className="workspace">
     <header className="topbar"><span className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true"/><b>{current.title}</b></span>
@@ -170,7 +182,7 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
        :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
-    <footer><span>AGRYDEV · Operations workspace</span><a href={publicSite}>Back to the AGRYDEV website</a></footer>
+    <footer><span>AGRYDEV · Operations workspace</span><a href={siteHref}>Back to the AGRYDEV website</a></footer>
    </div>
  </div>;
 }
@@ -254,6 +266,9 @@ function App(){
  },[phase,lock]);
 
  const restore=React.useCallback(async signal=>{
+   const siteRequested=['/site','/site/','/site/index.html'].includes(window.location.pathname);
+   const verifiedRoute=siteRequested?'/site/':'/dashboard/';
+   const verifiedPhase=siteRequested?'website':'inbox';
    if(!edgeEnabled||!enabled)return;
    setPhase('bootstrap');setError('');setMessage('');
    try{
@@ -267,14 +282,15 @@ function App(){
        expiry.current=reply.data.expires*1000;last.current=Date.now();
        setEdgeWorkspace(true);
      }
-     if(directRoute(reply.data.phase==='inbox'?'/dashboard/':'/login/'))return;
-     setPhase(reply.data.phase);
+     if(directRoute(reply.data.phase==='inbox'?verifiedRoute:'/login/'))return;
+     setPhase(reply.data.phase==='inbox'?verifiedPhase:reply.data.phase);
    }catch{
      if(!signal?.aborted){
        if(sdkAttach){
          setEdgeWorkspace(false);
+         let proof;
          try{
-           const proof=await loadReloadProof();
+           proof=await loadReloadProof();
            if(signal?.aborted)return;
            if(proof){
              const restored=createClient(url,key,{accessToken:async()=>proof.token,global:{
@@ -285,12 +301,23 @@ function App(){
              if(signal?.aborted)return;
              if(!allowed.error&&Array.isArray(allowed.data)&&proof.expires>Date.now()){
                tabProof.current=proof;setProofClient(restored);expiry.current=proof.expires;last.current=Date.now();
-               directRoute('/dashboard/');setPhase('inbox');return;
+               directRoute(verifiedRoute);setPhase(verifiedPhase);return;
              }
              if(authError(allowed.error)||proof.expires<=Date.now())await clearReloadProof();
+             else {
+               setError('Could not check your owner session. Try again.');
+               return;
+             }
            }
-         }catch{}
+         }catch{
+           if(!signal?.aborted&&proof?.expires>Date.now()){
+             setError('Could not check your owner session. Try again.');return;
+           }
+         }
          if(signal?.aborted)return;
+         if(siteRequested){
+           window.location.replace(publicSite);return;
+         }
          directRoute('/login/');setPhase('login');
        }
        else setError('Could not check your owner session. Try again.');
@@ -411,6 +438,7 @@ function App(){
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
  if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
    <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
+ if(phase==='website')return <OwnerSite onSignOut={()=>lock('You signed out of the workspace.')}/>;
  if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} getMediaAccessToken={getMediaAccessToken} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
  const options={
   login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],

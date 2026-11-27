@@ -1,6 +1,6 @@
 # AGRYDEV SDK-to-short-session bridge
 
-Not deployed. This is independent of the 30-day candidate; no D1 binding,
+This short-session flow is independent of the 30-day candidate; no D1 binding,
 refresh-token persistence or password/TOTP handling is added to the Worker.
 
 Keep the known-good Supabase SDK password + verified TOTP flow, using its
@@ -9,8 +9,7 @@ RPC before passing only the AAL2 access JWT to the same-origin
 `POST /__owner-api/attach`. The server authorizes through the same protected
 owner RPC and never trusts decoded claims alone. It sets only the short
 encrypted `__Host-` Secure/HttpOnly/SameSite=Strict browser session cookie,
-which expires at the earlier of 20 minutes and its provider JWT. There is
-no credential persistence in browser JavaScript, local or session storage.
+which expires at the earlier of 20 minutes and its provider JWT. The cookie is not readable by browser JavaScript. The optional same-tab fallback described below persists only encrypted, short-lived proof.
 
 On refresh, the app revalidates through the cookie RPC and mounts the
 workspace without the browser SDK if allowed. On Worker failure or absence,
@@ -73,3 +72,14 @@ a revoked role/session, expired proof or invalid proof cannot restore access.
 Signing out removes the tab record and requests ordinary provider revocation.
 This fallback does not renew tokens, is not the 30-day trust feature, and does
 not promise protection against malicious same-origin JavaScript or extensions.
+
+## Admin navigation
+
+An authenticated visit to the separate login URL revalidates the session and
+replaces that URL with the dashboard. The signed-in workspace also links to
+`/site/`, a private website view with a Dashboard / Sign out bar. Its frame
+loads only the existing public GitHub Pages site, on its own origin. The
+public site receives no owner credentials or owner identity. Signed-out
+requests never render the bar and go to the regular public site. The regular
+GitHub Pages URL remains unmodified; revisit a native toolbar on that URL
+after the public and admin hosts have been consolidated under the final domain.

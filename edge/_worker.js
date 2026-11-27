@@ -404,7 +404,8 @@ return {async fetch(request,env){
   if (nav&&path==='/'&&url.origin===ownerOrigin) return redirect(publicSite);
   const dashboard=['/dashboard','/dashboard/','/dashboard/index.html'].includes(path);
   const login=['/login','/login/','/login/index.html','/admin.html','/admin','/admin/'].includes(path);
-  if (nav&&dashboard&&url.origin===ownerOrigin&&env.AGRY_OWNER_SESSION_MODE!=='sdk-attach') {
+  const site=['/site','/site/','/site/index.html'].includes(path);
+  if (nav&&(dashboard||site)&&url.origin===ownerOrigin&&env.AGRY_OWNER_SESSION_MODE!=='sdk-attach') {
     let session=null;
     try {
       if (env.AGRY_OWNER_SESSION_ENABLE==='1') {
@@ -412,16 +413,17 @@ return {async fetch(request,env){
         if (key) session=await openCookie(request,key,url.origin,(options?.clock??nowSeconds)());
       }
     } catch {}
-    if (session?.phase!=='inbox') return redirect('/login/');
+    if (session?.phase!=='inbox') return redirect(site?publicSite:'/login/');
   }
   const page=await env.ASSETS.fetch(request);
-  if (!dashboard&&!login) return page;
+  if (!dashboard&&!login&&!site) return page;
   const headers=new Headers(page.headers);
   for (const [name,value] of Object.entries(noCache)) headers.set(name,value);
   const connect=env.AGRY_OWNER_SESSION_MODE==='sdk-attach'?"'self' "+project:"'self'";
   const mediaBlob=env.AGRY_OWNER_MEDIA_ENABLE==='1'?' blob:':'';
   headers.set('content-security-policy',
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"+mediaBlob+"; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
+  if(site)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src https://mamukhwana.github.io');
   return new Response(page.body,{status:page.status,headers});
 }};
 }
