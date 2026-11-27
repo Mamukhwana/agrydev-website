@@ -7,7 +7,11 @@ import {announceEdition,cmsRequest,cmsRoute,sectionLookup,publishedAssembly} fro
 import {adminWebsite} from './admin/current-page.mjs';
 import './public-cms.css';
 import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
-import wideField from './assets/clarens-landscape-1200.webp';
+import marketGarden from './assets/fieldframe-market-garden.webp';
+import marketGardenSmall from './assets/fieldframe-market-garden-small.webp';
+import youthGrowing from './assets/fieldframe-youth-growing.webp';
+import farmTraining from './assets/fieldframe-bootcamp-training.webp';
+import summitProduce from './assets/fieldframe-summit-produce.webp';
 import fieldWalk from './assets/farmer-in-field-1200.webp';
 import landscapePhoto from './assets/clarens-farms-1200.webp';
 import harvestPhoto from './assets/organic-produce-1200.webp';
@@ -541,8 +545,8 @@ function fromHash() {
   const id = window.location.hash.slice(2);
   return Object.hasOwn(pageNames,id) ? id : (entryPage()||'home');
 }
-function Photo({src, alt, variant='', eager=false}) {
-  return <figure className={'mc-photo ' + variant}><img src={src} alt={alt} loading={eager?'eager':'lazy'} decoding="async" fetchPriority={eager?'high':undefined}/></figure>;
+function Photo({src, srcSet, sizes, alt, variant='', eager=false}) {
+  return <figure className={'mc-photo ' + variant}><img src={src} srcSet={srcSet} sizes={sizes} alt={alt} loading={eager?'eager':'lazy'} decoding="async" fetchPriority={eager?'high':undefined}/></figure>;
 }
 
 const editorialStudy = 'C3';
@@ -941,12 +945,12 @@ export default function App({editor=null}={}) {
                   </div>
                 </div>
 
-                <Photo variant="mc-hero-photo" src={wideField} alt="Farm country near Clarens in the Free State, South Africa" eager/>
+                <Photo variant="mc-hero-photo" src={marketGarden} srcSet={marketGardenSmall+' 768w, '+marketGarden+' 1500w'} sizes="100vw" alt="Illustrative market garden with vegetable rows, fruit trees and a farm packing shed" eager/>
                 <FieldframeEdge/>
               </div>
               <div className="mc-intake-spread">
                 <figure className="intake-photo">
-                  <img src={fieldWalk} alt="A farmer seen from behind walking across a South African field" loading="lazy" decoding="async"/>
+                  <img src={youthGrowing} alt="Illustrative scene of young agriculture learners checking seedlings together" loading="lazy" decoding="async"/>
                 </figure>
                 <HeroAgritechIllustration
                     onOpenCamp={() => navigateToPage('camps')}
@@ -982,7 +986,7 @@ export default function App({editor=null}={}) {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Spotlight Card 1: Youth Agri-Culture Camps */}
                 <div className="mc-programme-card rounded-3xl bg-gradient-to-br from-[#F1FBE9] to-[#FFFFFF] border-2 border-[#7CE35B] p-7 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-xl transition-all">
-                  <Photo variant="mc-programme-photo" src={greenhousePhoto} alt="Plants inside a greenhouse in Cape Town"/>
+                  <Photo variant="mc-programme-photo" src={farmTraining} alt="Illustrative scene of young trainees learning to grow vegetables in outdoor demonstration beds"/>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <span className="px-3 py-1 rounded-full bg-[#0F3D2E] text-[#7CE35B] text-xs font-extrabold uppercase tracking-wider">
@@ -1029,7 +1033,7 @@ export default function App({editor=null}={}) {
 
                 {/* Spotlight Card 2: Agric Youth Culture Development Summit */}
                 <div className="mc-programme-card rounded-3xl bg-gradient-to-br from-[#FDF5F0] to-[#FFFFFF] border-2 border-[#C86D44]/50 p-7 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-xl transition-all">
-                  <Photo variant="mc-programme-photo" src={marketCrates} alt="Agricultural fields near Clarens in the Free State"/>
+                  <Photo variant="mc-programme-photo" src={summitProduce} alt="Illustrative youth agriculture summit with a display of fresh green vegetables"/>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <span className="px-3 py-1 rounded-full bg-[#C86D44] text-white text-xs font-extrabold uppercase tracking-wider">
@@ -1698,7 +1702,7 @@ export default function App({editor=null}={}) {
         <main id="main-content" tabIndex={-1} className="fieldframe-attribution flex-1">
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-labelledby="fieldframe-attribution-title">
             <h1 id="fieldframe-attribution-title" tabIndex={-1}>Image attribution</h1>
-            <p>Illustrative photographs taken in South Africa. The people and places shown are not represented as affiliated with AGRYDEV. Images are resized and shown in layout crops.</p>
+            <p>The homepage market garden, youth training and summit scenes are generated illustrations, not photographs of AGRYDEV sites, participants or events. The sourced photographs listed below are not presented as affiliated with AGRYDEV and are resized and cropped to fit.</p>
             <ul>{photoCredits.map(({title,source,Artist,LicenseShortName,LicenseUrl}) => (
               <li key={source}>
                 <a href={source}>{title}</a>
