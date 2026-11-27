@@ -8,8 +8,28 @@ import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.j
 
 const url='https://qjfjbfwuvwyholifdaon.supabase.co';
 const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
-const enabled=import.meta.env.VITE_AGRY_ADMIN_ENABLE==='1' && /^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key||'');
-const client=enabled ? createClient(url,key,{
+const cookieSession=import.meta.env.VITE_AGRY_ADMIN_COOKIE_SESSION==='1';
+const enabled=import.meta.env.VITE_AGRY_ADMIN_ENABLE==='1' && (cookieSession||/^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key||''));
+function ownerRequest(op,input={},options={}){
+  return fetch('/__owner-api/'+op,{
+    ...options,method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+    headers:{'content-type':'application/json','x-agry-owner-request':'1'},body:JSON.stringify(input),
+  }).then(async result=>({status:result.status,ok:result.ok,data:await result.json()}));
+}
+const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics'};
+const directRoute=next=>{
+  if(cookieSession&&window.location.pathname!==next){
+    window.location.replace(next);
+    return true;
+  }
+  return false;
+};
+const cookieClient={rpc(name,input){return {abortSignal:async signal=>{
+  if(!Object.hasOwn(rpcCalls,name))return {error:{status:400}};
+  const reply=await ownerRequest(rpcCalls[name],input,{signal});
+  return reply.ok?{data:reply.data.data}:{error:{status:reply.status}};
+}};}};
+const client=enabled ? cookieSession?cookieClient:createClient(url,key,{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'},
   global:{fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})}
 }) : null;
@@ -141,15 +161,33 @@ function Workspace({onLock,onSignOut}){
  </div>;
 }
 function App(){
- const [phase,setPhase]=useState('login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ const [phase,setPhase]=useState(cookieSession?'bootstrap':'login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ // Preserve the existing separate route semantics for the legacy build.
  useEffect(()=>{
-   if (!/^(?:\/login|\/dashboard)\/?$/.test(window.location.pathname)) return;
+   if(cookieSession||!/^(?:\/login|\/dashboard)\/?$/.test(window.location.pathname))return;
    const route=phase==='inbox'?'/dashboard/':'/login/';
    if(window.location.pathname!==route)window.history.replaceState(null,'',route);
  },[phase]);
  const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
  const lock=React.useCallback((why='')=>{
    epoch.current++;locked.current=true;expiry.current=0;setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
+   if(cookieSession){
+     void ownerRequest('signout',{}, {keepalive:true})
+       .then(result=>{
+         if(result.data?.phase==='login'&&result.ok)directRoute('/login/');
+         else if(result.data?.phase==='login'){
+           window.history.replaceState(null,'','/login/');
+           setMessage('Signed out here, but server revocation could not be confirmed.');
+         }
+         else setMessage('Could not verify sign-out. Try again or close this device’s browser session.');
+       })
+       .catch(()=>{
+         window.history.replaceState(null,'','/login/');
+         setMessage('Signed out of this view. Could not reach the server to clear the browser session.');
+       })
+       .finally(()=>{locked.current=false;setBusy(false);});
+     return;
+   }
    // A fresh SDK instance is required even when revocation cannot reach Supabase.
    // This instance stores no session in local/session storage.
    void Promise.race([client?.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(()=>r({timedOut:true}),1400))])
@@ -159,7 +197,7 @@ function App(){
  },[]);
  useEffect(()=>{
    if(phase!=='login')heading.current?.focus();
-   if(phase==='login')return;
+   if(phase==='login'||phase==='bootstrap')return;
    const activity=()=>{last.current=Date.now();};
    const timer=setInterval(()=>{
      if(Date.now()-last.current>=idleMs|| (expiry.current>0&&Date.now()>=expiry.current)){
@@ -173,6 +211,31 @@ function App(){
    return ()=>{clearInterval(timer);window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity);
     window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
  },[phase,lock]);
+
+ const restore=React.useCallback(async signal=>{
+   if(!cookieSession||!enabled)return;
+   setPhase('bootstrap');setError('');setMessage('');
+   try{
+     const reply=await ownerRequest('session',{}, {signal});
+     if(signal?.aborted)return;
+     if(reply.status===401){if(!directRoute('/login/'))setPhase('login');return;}
+     if(!reply.ok||!['start','challenge','inbox'].includes(reply.data.phase))throw Error();
+     if(reply.data.phase==='inbox'){
+       if(!Number.isInteger(reply.data.expires)||reply.data.expires*1000<=Date.now())throw Error();
+       expiry.current=reply.data.expires*1000;last.current=Date.now();
+     }
+     if(directRoute(reply.data.phase==='inbox'?'/dashboard/':'/login/'))return;
+     setPhase(reply.data.phase);
+   }catch{
+     if(!signal?.aborted)setError('Could not check your owner session. Try again.');
+   }
+ },[]);
+ useEffect(()=>{
+   if(!cookieSession||!enabled)return;
+   const ctrl=new AbortController();
+   void restore(ctrl.signal);
+   return ()=>ctrl.abort();
+ },[restore]);
  const remember=s=>{if(s?.expires_at)expiry.current=s.expires_at*1000;last.current=Date.now();};
  async function step(fn,failure,{endSession=false}={}){
    if(busy||locked.current)return;
@@ -185,6 +248,12 @@ function App(){
  }
  function signIn(email,password){
    return step(async valid=>{
+     if(cookieSession){
+       const reply=await ownerRequest('login',{email,password});
+       if(!valid())return;
+       if(!reply.ok||!['start','challenge'].includes(reply.data.phase))throw Error();
+       last.current=Date.now();setPhase(reply.data.phase);return;
+     }
      const {data,error:e}=await client.auth.signInWithPassword({email,password});
      if(!valid())return;if(e||!data.session)throw Error();
      remember(data.session);
@@ -200,6 +269,14 @@ function App(){
  }
  function enroll(){
    return step(async valid=>{
+     if(cookieSession){
+       const reply=await ownerRequest('enroll');
+       if(!valid())return;
+       if(reply.status===401){lock('Your sign-in expired. Sign in to continue.');return;}
+       if(!reply.ok||reply.data.phase!=='enroll'||!reply.data.secret)throw Error();
+       setFactor({secret:reply.data.secret,qr:dataQr(reply.data.qr)});
+       setPhase('enroll');return;
+     }
      const {data,error:e}=await client.auth.mfa.enroll({factorType:'totp',issuer:'AGRYDEV',friendlyName:'AGRYDEV owner '+new Date().toISOString().slice(0,19)});
      if(!valid())return;if(e||!data?.id||!data.totp?.secret)throw Error();
      setFactor({id:data.id,secret:data.totp.secret,qr:dataQr(data.totp.qr_code)});
@@ -207,8 +284,17 @@ function App(){
    },'Could not create an authenticator setup. If this repeats, ask a trusted project administrator to review pending enrolments.');
  }
  function verify(code){
-   if(!/^[0-9]{6}$/.test(code)||!factor?.id)return;
+   if(!/^[0-9]{6}$/.test(code)||(!cookieSession&&!factor?.id))return;
    return step(async valid=>{
+     if(cookieSession){
+       const reply=await ownerRequest('verify',{code});
+       if(!valid())return;
+       if(reply.status===401){lock('Your sign-in expired. Sign in to continue.');return;}
+       if(!reply.ok||reply.data.phase!=='inbox'||!Number.isInteger(reply.data.expires)||
+          reply.data.expires*1000<=Date.now())throw Error();
+       expiry.current=reply.data.expires*1000;last.current=Date.now();
+       setFactor(null);if(!directRoute('/dashboard/'))setPhase('inbox');return;
+     }
      const {error:e}=await client.auth.mfa.challengeAndVerify({factorId:factor.id,code});
      if(!valid())return;if(e)throw Error();
      const [level,session]=await Promise.all([client.auth.mfa.getAuthenticatorAssuranceLevel(),client.auth.getSession()]);
@@ -224,6 +310,8 @@ function App(){
    },'That code could not be verified. Check your authenticator and try the next code.');
  }
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
+ if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
+   <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
  if(phase==='inbox')return <Workspace onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
  const options={
   login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],

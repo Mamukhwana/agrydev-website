@@ -52,6 +52,10 @@ async function scenario({existing=false,allowed=true,phone=false}={}){
      if(data.code!=='123456')return finish({msg:'fixture code rejected',code:'mfa_verification_failed'},422);
      verified=true;return finish(session('aal2',verified));
    }
+   if(name==='/rest/v1/rpc/agry_owner_overview_metrics'){
+     if(deny||claims.aal!=='aal2'||!allowed)return finish({code:'42501',message:'Not allowed'},403);
+     return finish({scope:'real-submissions-only',days:data.p_days,totals:{all:2,contact:1,registration:1,partnership:0},series:Array.from({length:data.p_days},(_,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),total:i<2?1:0}))});
+   }
    if(name==='/rest/v1/rpc/agry_owner_inbox_page'||name==='/rest/v1/rpc/agry_owner_inbox_detail'){
      if(deny||claims.aal!=='aal2'||!allowed)return finish({code:'42501',message:'Not allowed'},403);
      if(name.endsWith('_detail'))return finish([{...guardRows.find(row=>row.reference===data.p_reference),privacy_notice_version:'fixture-only',fields:{name:'Synthetic Fixture',message:'<script>Never rendered as markup</script>'}}]);
@@ -90,8 +94,12 @@ try{
  await a.p.getByRole('heading',{name:'Overview',level:1}).waitFor();
  await a.p.getByRole('heading',{name:'Recent submissions'}).waitFor();
  await a.p.getByRole('button',{name:'View '+ref(23)}).waitFor();
- assert.equal(await a.p.locator('.overview-list li').count(),5);
+ assert.equal(await a.p.locator('.overview-table tbody tr').count(),5);
  assert.ok(a.calls.some(x=>x.name.endsWith('_page')&&x.aal==='aal2'&&x.data.p_limit===5));
+ await a.p.getByRole('img',{name:'2 real submissions in the selected period'}).waitFor();
+ await a.p.getByRole('combobox',{name:'Reporting period'}).selectOption('7');
+ await a.p.waitForFunction(()=>document.querySelector('svg.activity-chart'));
+ assert.ok(a.calls.some(x=>x.name.endsWith('_metrics')&&x.aal==='aal2'&&x.data.p_days===7));
  const nav=a.p.getByRole('navigation',{name:'Owner workspace'});
  const tabs=[['Pages & notice','Public pages'],['Navigation menu','Public primary menu'],['Programmes & cohorts','Programme references'],['Media library','Website image attribution'],['URLs & redirects','Existing website URLs'],['Analytics','Analytics is not connected']];
  for(const [title,subheading] of tabs){
@@ -104,7 +112,7 @@ try{
    assert.ok(await a.p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
  await nav.getByRole('button',{name:'Overview',exact:true}).click();
- await a.p.getByRole('button',{name:'Open submission inbox'}).click();
+ await a.p.getByRole('button',{name:'Open inbox'}).click();
  await a.p.getByRole('heading',{name:'Submission inbox',level:1}).waitFor();
  await a.p.getByRole('button',{name:'View '+ref(23)}).waitFor();
  assert.equal(await a.p.locator('details').count(),0);

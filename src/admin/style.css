@@ -201,3 +201,34 @@ dl>div{padding-block:12px;border-top:1px solid var(--rule)}
  .field-office .workspace footer{display:block}
  .field-office .workspace footer span{display:block}
 }
+
+/* Overview layout follows the approved desktop reference. */
+.overview-toolbar{display:flex;justify-content:flex-end;margin:-2.6rem 0 1rem;min-height:42px}
+.overview-range{display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #d6e1d8;border-radius:9px;background:white;color:#1d4e3f}
+.overview-range select{border:0;background:transparent;font:inherit;font-size:.87rem;font-weight:700;color:#1b3f33;padding:9px 0}
+.overview-range:focus-within{outline:2px solid #297b60;outline-offset:2px}
+.overview-summary.summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.overview-summary .summary-card b{font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.05;letter-spacing:-.05em}
+.overview-middle{align-items:stretch;margin-bottom:1rem}
+.overview-middle .card{min-width:0}
+.activity-figure{margin:0;padding:4px 17px 15px;color:#34574c}
+.activity-chart{display:block;width:100%;height:auto;max-height:210px;overflow:visible}
+.activity-chart .chart-axis{fill:#45685a;font-size:11px;font-family:inherit}
+.activity-chart .chart-grid{stroke:#dce9e0;stroke-width:1}
+.activity-chart .chart-line{stroke:#217a61;stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.activity-chart .chart-point{fill:#217a61}
+.activity-chart .chart-fill-top{stop-color:#a6d9c7;stop-opacity:.86}
+.activity-chart .chart-fill-bottom{stop-color:#e7f4ee;stop-opacity:.26}
+.activity-caption{border-top:1px solid #e3ebe5;padding-top:10px;display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:space-between;font-size:.76rem}
+.activity-legend{display:flex;align-items:center;gap:8px;font-weight:700}
+.activity-legend::before{content:"";display:inline-block;width:16px;border-top:2px solid #217a61}
+.overview-recent{overflow:hidden}
+.overview-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem}
+.overview-table :is(th,td){padding:12px 15px;border-bottom:1px solid #e0eae3}
+.overview-table thead{background:#f0f5f1;color:#3a594e;font-size:.68rem;font-weight:750;text-transform:uppercase;letter-spacing:.065em}
+.overview-table td:first-child{font-weight:720;overflow-wrap:anywhere}
+.overview-table tbody tr:last-child td{border-bottom:0}
+.overview-table td .read{margin:0}
+@media(max-width:1120px){.overview-summary.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.overview-toolbar{justify-content:flex-start;margin:0 0 1rem}.overview-summary .summary-card{padding:12px}.overview-table :is(th,td){padding:10px 8px}.overview-table .overview-date{display:none}.overview-table td:first-child{max-width:115px}}
+@media(max-width:350px){.overview-summary.summary-grid{gap:8px}.overview-table :is(th,td){padding:8px 5px}}

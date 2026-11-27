@@ -26,6 +26,7 @@ await db.exec(await readFile(new URL('./fixtures/202611270001_agry_submissions.s
 const sql=await readFile(new URL('../supabase/pending/202611270003_agry_owner_inbox.sql',import.meta.url),'utf8');
 await db.exec(sql);
 await db.exec(sql); // Re-applying the selected release bundle is safe.
+await db.exec(await readFile(new URL('../supabase/pending/202611270006_agry_owner_overview_metrics.sql',import.meta.url),'utf8'));
 await db.query(`insert into auth.users values ($1,now(),null),($2,now(),null),($3,now(),null),($4,now(),now()+interval '1 day'),($5,null,null)`,[owner,reviewer,outsider,banned,unconfirmed]);
 await db.query('insert into auth.sessions values ($1,$2)',[liveSession,owner]);
 await db.query(`insert into auth.mfa_factors values ($1,'totp','verified'),($2,'totp','verified'),($3,'totp','verified'),($4,'totp','verified'),($5,'totp','verified')`,[owner,reviewer,outsider,banned,unconfirmed]);
@@ -95,5 +96,24 @@ test('invalid page size, cursor, unknown kind and bad references are rejected',a
   for(const f of [()=>page(null),()=>page(0),()=>page(52),()=>page(4,'invalid'),()=>page(4,null,null,ref(1)),()=>page(4,null,'infinity',ref(1)),()=>detail('not-a-reference')]){
     await assert.rejects(f(),e=>e.code==='22023');
   }
+ });
+});
+
+test('overview respects MFA, date limits and synthetic exclusions',async()=>{
+ const metrics=async days=>(await db.query('select public.agry_owner_overview_metrics($1) value',[days])).rows[0].value;
+ await denied(check('anon',null,'aal2',()=>metrics(30)));
+ await denied(check('authenticated',owner,'aal1',()=>metrics(30)));
+ const baseline=await check('authenticated',owner,'aal2',()=>metrics(30));
+ await db.exec(`insert into agry_private.submissions(idempotency_key,kind,payload,privacy_notice_version,received_at) values
+  (gen_random_uuid(),'partnership','{"privacyAcknowledged":true}','qa-test',now()),
+  (gen_random_uuid(),'contact','{"privacyAcknowledged":true}','smoke-real-v1',now());`);
+ await check('authenticated',owner,'aal2',async()=>{
+  const after=await metrics(30);
+  assert.equal(after.scope,'real-submissions-only');assert.equal(after.series.length,30);
+  assert.equal(after.totals.all,baseline.totals.all+1);
+  assert.equal(after.totals.contact,baseline.totals.contact+1);
+  assert.equal(after.totals.partnership,baseline.totals.partnership);
+  assert.equal(after.series.at(-1).total,baseline.series.at(-1).total+1);
+  await assert.rejects(metrics(365),e=>e.code==='22023');
  });
 });

@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ArrowRight,BarChart3,CalendarDays,ChevronRight,ClipboardList,ExternalLink,FileText,Images,Inbox,LayoutDashboard,Link2,ListTree,RefreshCw,ShieldCheck} from 'lucide-react';
+import {ArrowRight,BarChart3,CalendarDays,ChevronRight,ClipboardList,ExternalLink,FileText,Images,Inbox,LayoutDashboard,Link2,ListTree} from 'lucide-react';
 import photoCredits from '../credits.json';
 
 export const publicSite='https://mamukhwana.github.io/agrydev-website/';
@@ -48,9 +48,53 @@ function Card({title,detail,children,action}){
 function PublicPageList(){
  return <ul className="inventory">{publicPages.map(([label,path])=><li key={path}><div><strong>{label}</strong><code>#/{path}</code></div><PublicLink path={path}>Open page</PublicLink></li>)}</ul>;
 }
+const metricCards=[
+ ['all','Form submissions',Inbox,'All public forms'],
+ ['registration','Programme registrations',CalendarDays,'Programmes and Farmers Club'],
+ ['contact','Contact enquiries',FileText,'General website enquiries'],
+ ['partnership','Partnership enquiries',ListTree,'Corporate and ESD'],
+];
+const localDate=new Intl.DateTimeFormat('en-ZA',{day:'numeric',month:'short',timeZone:'Africa/Johannesburg'});
+const chartDate=d=>localDate.format(new Date(d+'T12:00:00Z'));
+function Activity({metrics,status,onRetry}){
+ if(status==='loading')return <p className="card-note" role="status">Loading form activity…</p>;
+ if(status==='error'||!metrics)return <div className="card-note"><p role="status">Form totals are unavailable right now.</p><button type="button" className="secondary" onClick={onRetry}>Try again</button></div>;
+ const w=620,h=161,left=36,right=605,top=16,bottom=134,series=metrics.series;
+ const ceiling=Math.max(4,Math.ceil(Math.max(...series.map(d=>d.total))/4)*4);
+ const pts=series.map((d,i)=>[left+(right-left)*i/(series.length-1),bottom-(bottom-top)*d.total/ceiling]);
+ const path=pts.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' ');
+ return <figure className="activity-figure">
+  <svg className="activity-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${metrics.totals.all} real submissions in the selected period`}>
+    <defs><linearGradient id="agry-form-fill" x1="0%" x2="0%" y1="0%" y2="100%"><stop offset="0%" className="chart-fill-top"/><stop offset="100%" className="chart-fill-bottom"/></linearGradient></defs>
+    {[0,1,2,3,4].map(i=>{const y=bottom-(bottom-top)*i/4;return <g key={i}><line className="chart-grid" x1={left} x2={right} y1={y} y2={y}/><text className="chart-axis" x={left-7} y={y+4} textAnchor="end">{ceiling*i/4}</text></g>;})}
+    {metrics.totals.all>0&&<path fill="url(#agry-form-fill)" d={path+` L${right} ${bottom} L${left} ${bottom} Z`}/>}
+    <path d={path} className="chart-line"/>
+    {[0,1,2,3,4].map(i=>{const at=Math.round(i*(series.length-1)/4);return <text key={i} className="chart-axis" x={pts[at][0]} y={153} textAnchor={i===0?'start':i===4?'end':'middle'}>{chartDate(series[at].date)}</text>;})}
+  </svg>
+  <figcaption className="activity-caption"><span className="activity-legend">Confirmed submissions</span><span>{metrics.totals.all===0?'No real submissions in this period':'Test records excluded'} · SAST</span></figcaption>
+ </figure>;
+}
+function validMetrics(value,days){
+ if(value?.scope!=='real-submissions-only'||value.days!==days||!Array.isArray(value.series)||value.series.length!==days)return false;
+ return metricCards.every(([key])=>Number.isSafeInteger(value.totals?.[key])&&value.totals[key]>=0)&&
+  value.series.every(row=>/^\d{4}-\d{2}-\d{2}$/.test(row?.date||'')&&Number.isSafeInteger(row.total)&&row.total>=0);
+}
+
 export function Overview({client,onLock,onNavigate,isAuthError,Detail,formatTime,types}){
  const [rows,setRows]=useState([]),[status,setStatus]=useState('loading'),[fetchIndex,setFetchIndex]=useState(0),[reference,setReference]=useState(null);
+ const [days,setDays]=useState(30),[metrics,setMetrics]=useState(null),[metricStatus,setMetricStatus]=useState('loading'),[metricRetry,setMetricRetry]=useState(0);
  const buttonRef=useRef(null);
+ useEffect(()=>{
+  const ctl=new AbortController();
+  setMetrics(null);setMetricStatus('loading');
+  void client.rpc('agry_owner_overview_metrics',{p_days:days}).abortSignal(ctl.signal).then(({data,error})=>{
+   if(ctl.signal.aborted)return;
+   if(isAuthError(error)){onLock('Your access changed. Sign in to continue.');return;}
+   if(error||!validMetrics(data,days)){setMetricStatus('error');return;}
+   setMetrics(data);setMetricStatus('ready');
+  }).catch(()=>{if(!ctl.signal.aborted)setMetricStatus('error');});
+  return ()=>ctl.abort();
+ },[client,days,metricRetry,onLock,isAuthError]);
  useEffect(()=>{
   const ctl=new AbortController();
   setRows([]);setStatus('loading');
@@ -64,26 +108,27 @@ export function Overview({client,onLock,onNavigate,isAuthError,Detail,formatTime
  },[client,fetchIndex,isAuthError,onLock]);
  const close=()=>{setReference(null);requestAnimationFrame(()=>buttonRef.current?.focus());};
  return <>
-  <div className="summary-grid" aria-label="Workspace status">
-    <article className="summary-card"><div><span>Secure owner access</span><ShieldCheck size={19} aria-hidden="true"/></div><b>Two-step verified</b><p>Owner session verified for this workspace.</p></article>
-    <article className="summary-card"><div><span>Submission inbox</span><Inbox size={19} aria-hidden="true"/></div><b>{status==='ready'?'Connected':status==='loading'?'Checking…':'Unavailable'}</b><p>{status==='ready'?'Read-only access to the approved records.':status==='loading'?'Checking access to the protected inbox.':'The live inbox check did not complete.'}</p></article>
-    <article className="summary-card"><div><span>Website analytics</span><BarChart3 size={19} aria-hidden="true"/></div><b>Not connected</b><p>No live traffic or conversion data is displayed.</p></article>
+  <div className="overview-toolbar"><label className="overview-range"><CalendarDays size={16} aria-hidden="true"/><span className="sr-only">Reporting period</span><select value={days} onChange={e=>setDays(Number(e.target.value))}><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select></label></div>
+  <div className="summary-grid overview-summary" aria-label="Form totals">
+   {metricCards.map(([key,label,Icon,detail])=><article key={key} className="summary-card"><div><span>{label}</span><Icon size={17} aria-hidden="true"/></div><b>{metrics?metrics.totals[key].toLocaleString('en-ZA'):'–'}</b><p>{detail}</p></article>)}
   </div>
-  <div className="dashboard-grid">
-    <Card title="Recent submissions" detail="Up to five newest records, not an all-time count."
-     action={<button type="button" className="secondary" onClick={()=>{setStatus('loading');setFetchIndex(x=>x+1);}} disabled={status==='loading'}><RefreshCw size={16} aria-hidden="true"/>Refresh</button>}>
-     {status==='loading'&&<p className="card-note" role="status">Loading recent submissions…</p>}
-     {status==='error'&&<p className="error card-note" role="alert">Could not load the latest submissions. Try refreshing.</p>}
-     {status==='ready'&&!rows.length&&<p className="card-note" role="status">No submissions returned by the inbox yet.</p>}
-     {rows.length>0&&<ul className="list overview-list">{rows.map(r=><li key={r.reference}>
-       <div><b>{r.reference}</b><span>{formatTime(r.received_at)}</span></div><span className="tag">{types[r.kind]||'Submission'}</span>
-       <button type="button" className="read" onClick={e=>{buttonRef.current=e.currentTarget;setReference(r.reference);}} aria-label={'View '+r.reference}>View <ChevronRight size={16} aria-hidden="true"/></button>
-     </li>)}</ul>}
-     <div className="desk-foot"><button type="button" className="primary" onClick={()=>onNavigate('inbox')}>Open submission inbox <ArrowRight size={16} aria-hidden="true"/></button></div>
+  <div className="dashboard-grid overview-middle">
+    <Card title="Form activity" detail="Confirmed submissions by day. Website traffic is not connected." action={<Status active={metricStatus==='ready'}>{metricStatus==='ready'?'Inbox data':metricStatus==='loading'?'Loading':'Unavailable'}</Status>}>
+      <Activity metrics={metrics} status={metricStatus} onRetry={()=>setMetricRetry(x=>x+1)}/>
     </Card>
-    <Card title="Publishing desk" detail="See what is connected and the next step for each area.">
+    <Card title="Publishing desk" detail="Website modules and their current status.">
       <ul className="worklist">{desk.map(([key,label,detail])=>{const Icon=nav.find(n=>n.key===key).icon;return <li key={key}><button type="button" onClick={()=>onNavigate(key)}><span className="work-icon"><Icon size={17} aria-hidden="true"/></span><span><b>{label}</b><small>{detail}</small></span><ChevronRight size={16} aria-hidden="true"/></button></li>;})}</ul>
     </Card>
+  </div>
+  <div className="overview-recent">
+   <Card title="Recent submissions" detail="Latest five stored records. Test examples appear here but are not counted above."
+    action={<button type="button" className="secondary" onClick={()=>onNavigate('inbox')}>Open inbox <ArrowRight size={16} aria-hidden="true"/></button>}>
+    {status==='loading'&&<p className="card-note" role="status">Loading recent submissions…</p>}
+    {status==='error'&&<p className="error card-note" role="alert">Could not load the latest submissions. <button type="button" className="read" onClick={()=>setFetchIndex(x=>x+1)}>Retry</button></p>}
+    {status==='ready'&&!rows.length&&<p className="card-note" role="status">No submissions returned by the inbox yet.</p>}
+    {rows.length>0&&<table className="overview-table"><thead><tr><th scope="col">Reference</th><th scope="col">Form</th><th scope="col" className="overview-date">Received</th><th scope="col">Action</th></tr></thead>
+     <tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td><span className="tag">{types[r.kind]||'Submission'}</span></td><td className="overview-date">{formatTime(r.received_at)}</td><td><button type="button" className="read" onClick={e=>{buttonRef.current=e.currentTarget;setReference(r.reference);}} aria-label={'View '+r.reference}>View <ChevronRight size={16} aria-hidden="true"/></button></td></tr>)}</tbody></table>}
+   </Card>
   </div>
   {reference&&<Detail reference={reference} onClose={close} onLock={onLock}/>}
  </>;

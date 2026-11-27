@@ -1,0 +1,333 @@
+// Same-origin owner session gateway. Disabled unless both the cookie-mode UI
+// and explicitly configured worker are deployed together.
+const ownerOrigin = 'https://agrydev-owner-inbox.pages.dev';
+const project = 'https://qjfjbfwuvwyholifdaon.supabase.co';
+const prefix = '/__owner-api/';
+const publicSite = 'https://mamukhwana.github.io/agrydev-website/';
+const cookie = '__Host-agry_owner_v1';
+const marker = 'x-agry-owner-request';
+const standardSeconds = 20 * 60;
+const pendingSeconds = 5 * 60;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
+const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const encode = new TextEncoder();
+const decode = new TextDecoder('utf-8',{fatal:true});
+const limits = {login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32};
+const noCache = {
+  'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
+  'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
+  'x-robots-tag':'noindex, nofollow, noarchive','x-frame-options':'DENY',
+  'content-security-policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+};
+const liquidate = cookie+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0';
+const denied = (clear=true) => answer(401,{error:'sign_in_required'},clear?liquidate:undefined);
+const malformed = () => answer(400,{error:'invalid_request'});
+const unavailable = (clear=false) => answer(503,{error:'unavailable'},clear?liquidate:undefined);
+const answer = (status,data,cookieHeader) => Response.json(data,{
+  status,headers:{...noCache,...(cookieHeader?{'set-cookie':cookieHeader}:{})},
+});
+const nowSeconds = () => Math.floor(Date.now()/1000);
+const b64 = a => btoa(String.fromCharCode(...a)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const bytes = s => Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+const plain = x => x && Object.getPrototypeOf(x)===Object.prototype;
+const isSubmission = x => typeof x==='string' && /^AGRY-[A-F0-9]{24}$/.test(x);
+const isRef = x => typeof x==='string' && x.length===36 && uuid.test(x);
+const validToken = x => typeof x==='string' && x.length<=2400 && jwt.test(x);
+
+function readAccess(token) {
+  if (!validToken(token)) return null;
+  try {
+    const claims=JSON.parse(decode.decode(bytes(token.split('.')[1])));
+    return plain(claims) && claims.iss===project+'/auth/v1' && claims.aud==='authenticated' &&
+      claims.role==='authenticated' && claims.is_anonymous===false && isRef(claims.sub) &&
+      isRef(claims.session_id) && Number.isSafeInteger(claims.exp) &&
+      ['aal1','aal2'].includes(claims.aal) ? claims : null;
+  } catch { return null; }
+}
+
+function aad(origin) { return encode.encode(origin+'|'+cookie); }
+async function importKey(value) {
+  if (typeof value!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(value)) return null;
+  const raw=bytes(value);
+  return raw.length===32 && b64(raw)===value ?
+    crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']) : null;
+}
+async function openCookie(request,key,origin,now) {
+  const header=request.headers.get('cookie');
+  if (!header||header.length>8192) return null;
+  const matching=header.split(';').map(part=>part.trim())
+    .filter(part=>part.slice(0,part.indexOf('='))===cookie);
+  if (matching.length!==1) return null;
+  const value=matching[0].slice(cookie.length+1).split('.');
+  if (value.length!==3|| value[0]!=='1'|| !/^[A-Za-z0-9_-]{16}$/.test(value[1]) ||
+      !/^[A-Za-z0-9_-]{30,3600}$/.test(value[2])) return null;
+  try {
+    const serialized=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(value[1]),additionalData:aad(origin)},key,bytes(value[2]));
+    const owner=JSON.parse(decode.decode(serialized));
+    const claims=readAccess(owner?.token);
+    if (!plain(owner)||!claims||!Number.isSafeInteger(owner.expires)|| owner.expires<=now ||
+        owner.expires>claims.exp|| (!['start','challenge','inbox'].includes(owner.phase)) ||
+        (owner.phase==='inbox'?claims.aal!=='aal2':claims.aal!=='aal1') ||
+        (owner.phase==='challenge'?!isRef(owner.factor):owner.factor!==null)) return null;
+    return { ...owner, claims };
+  } catch { return null; }
+}
+async function seal(owner,key,origin) {
+  const data=encode.encode(JSON.stringify(owner));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(origin)},key,data));
+  const value='1.'+b64(iv)+'.'+b64(encrypted);
+  if (value.length>3600) throw Error('Cookie exceeds review limit');
+  // Session cookie: no persistent lifetime; signed payload has fixed hard expiry.
+  return cookie+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict';
+}
+async function body(request,limit) {
+  if (!request.body||request.headers.get('content-type')?.split(';',1)[0].trim().toLowerCase()!=='application/json') return null;
+  const length=request.headers.get('content-length');
+  if (length!==null&&(!/^\d+$/.test(length)||Number(length)>limit)) return null;
+  const reader=request.body.getReader();
+  const chunks=[];
+  let done=false,size=0,timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),3000);});
+  try {
+    while (true) {
+      const part=await Promise.race([reader.read(),timeout]);
+      if (part.done){done=true;break;}
+      size+=part.value.length;
+      if (size>limit) return null;
+      chunks.push(part.value);
+    }
+    const input=new Uint8Array(size);
+    let offset=0;
+    for (const chunk of chunks){input.set(chunk,offset);offset+=chunk.length;}
+    const parsed=JSON.parse(decode.decode(input));
+    return plain(parsed)?parsed:null;
+  } catch { return null; }
+  finally {
+    clearTimeout(timer);
+    if (!done) void reader.cancel().catch(()=>{});
+    reader.releaseLock();
+  }
+}
+const keys = (o,...shape) => Object.keys(o).length===shape.length && shape.every(k=>Object.hasOwn(o,k));
+const code = x => typeof x==='string' && /^[0-9]{6}$/.test(x);
+function authFault(status) { return [401,403].includes(status); }
+function fixtureClock(now) { return Number.isSafeInteger(now) && now>0; }
+
+function projectRows(data,detail=false) {
+  if (!Array.isArray(data)||data.length>(detail?1:21)) throw Error();
+  const safeFields = ['name','email','phone','track','category','age','location','stage','landAccess','growingSize','priorities',
+    'bottleneck','organization','role','partnershipType','cohortScale','meetingFormat','message'];
+  return data.map(r=>{
+    if (!plain(r)||!isSubmission(r.reference)||
+       !['contact','registration','partnership'].includes(r.kind)||
+       typeof r.received_at!=='string'||!Number.isFinite(Date.parse(r.received_at))) throw Error();
+    const out={reference:r.reference,kind:r.kind,received_at:r.received_at};
+    if (!detail) return out;
+    if (typeof r.privacy_notice_version!=='string'||r.privacy_notice_version.length>100||
+        !plain(r.fields)) throw Error();
+    out.privacy_notice_version=r.privacy_notice_version;
+    out.fields={};
+    for (const k of safeFields) {
+      const v=r.fields[k];
+      if (typeof v==='string'&&v.length<=8000) out.fields[k]=v;
+      if (Array.isArray(v)&&v.length<=50&&v.every(x=>typeof x==='string'&&x.length<=256)) out.fields[k]=v;
+    }
+    return out;
+  });
+}
+
+function metricsProjection(data,days){
+  const count=x=>Number.isSafeInteger(x)&&x>=0;
+  const totals=data?.totals;
+  if (!plain(data)||data.scope!=='real-submissions-only'||data.days!==days||
+      !plain(totals)||!['all','contact','registration','partnership'].every(k=>count(totals[k]))||
+      totals.all!==totals.contact+totals.registration+totals.partnership||
+      !Array.isArray(data.series)||data.series.length!==days) throw Error();
+  let previous=null,sum=0;
+  const series=data.series.map(row=>{
+    if(!plain(row)||!count(row.total)||typeof row.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date))throw Error();
+    const date=new Date(row.date+'T00:00:00Z');
+    const time=date.getTime();
+    if(!Number.isFinite(time)||date.toISOString().slice(0,10)!==row.date||
+       (previous!==null&&time!==previous+86400000))throw Error();
+    previous=time;sum+=row.total;
+    if(!Number.isSafeInteger(sum))throw Error();
+    return {date:row.date,total:row.total};
+  });
+  if(sum!==totals.all)throw Error();
+  return {scope:data.scope,days,totals:{all:totals.all,contact:totals.contact,
+    registration:totals.registration,partnership:totals.partnership},series};
+}
+
+export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
+  return async function handle(request,env) {
+    const uri=new URL(request.url);
+    const origin=uri.origin;
+    if (!uri.pathname.startsWith(prefix)) return null;
+    const op=uri.pathname.slice(prefix.length);
+    if (!Object.hasOwn(limits,op)||origin!==ownerOrigin|| uri.search||uri.hash||
+        request.method!=='POST'||env?.AGRY_OWNER_SESSION_ENABLE!=='1') {
+      return answer(404,{error:'not_found'});
+    }
+    if (request.headers.get('origin')!==origin||request.headers.get(marker)!=='1'||
+        (request.headers.has('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin')||
+        request.headers.has('authorization')) return answer(403,{error:'denied'});
+    const providerKey=env.AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY;
+    if (typeof providerKey!=='string'||!publishable.test(providerKey)) return unavailable();
+    try {
+      const key=await importKey(env.AGRY_OWNER_SESSION_KEY);
+      const now=clock();
+      if (!key||!fixtureClock(now)) return unavailable();
+      const input=await body(request,limits[op]);
+      if (!input) return malformed();
+      const upstream=async(method,path,token,body)=>{
+        const res=await fetchProvider(project+path,{
+          method,headers:{apikey:providerKey,accept:'application/json',
+            ...(token?{authorization:'Bearer '+token}:{}),
+            ...(body?{'content-type':'application/json'}:{})},
+          ...(body?{body:JSON.stringify(body)}:{}),redirect:'error',
+          signal:AbortSignal.timeout(5000),
+        });
+        let data=null;
+        if (res.ok&&res.status!==204) data=await res.json();
+        return {status:res.status,ok:res.ok,data};
+      };
+      const eligibility=token=>upstream('POST','/rest/v1/rpc/agry_may_enroll_owner_mfa',token,{});
+      const page=(token,params)=>upstream('POST','/rest/v1/rpc/agry_owner_inbox_page',token,params);
+      const requestOwner=()=>openCookie(request,key,origin,now);
+      const setOwner=async owner=>answer(200,{phase:owner.phase,...(owner.phase==='inbox'?{expires:owner.expires}:{} )},
+        await seal(owner,key,origin));
+      if (op==='login'){
+        if (!keys(input,'email','password')||typeof input.email!=='string'||input.email.length>254||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)||typeof input.password!=='string'||
+            !input.password.length||input.password.length>1024) return malformed();
+        const sign=await upstream('POST','/auth/v1/token?grant_type=password',null,input);
+        if (!sign.ok) return sign.status===429?answer(429,{error:'try_later'},liquidate):
+          sign.status>=500?unavailable(true):denied();
+        const token=sign.data?.access_token;
+        const claims=readAccess(token);
+        if (!claims||claims.aal!=='aal1'||claims.exp<=now) return denied();
+        const allowed=await eligibility(token);
+        if (!allowed.ok||allowed.data!==true) return allowed.status>=500?unavailable(true):denied();
+        const user=await upstream('GET','/auth/v1/user',token);
+        if (!user.ok||user.data?.id!==claims.sub) return user.status>=500?unavailable(true):denied();
+        const factor=user.data?.factors?.find?.(f=>f.factor_type==='totp'&&f.status==='verified'&&isRef(f.id));
+        return setOwner({ phase:factor?'challenge':'start',token,factor:factor?.id??null,
+          expires:Math.min(now+pendingSeconds,claims.exp) });
+      }
+      const session=await requestOwner();
+      if (op==='signout'){
+        if (!keys(input)) return malformed();
+        if (!session) return answer(200,{phase:'login',revoked:false},liquidate);
+        try {
+          const revoked=await upstream('POST','/auth/v1/logout?scope=local',session.token);
+          return answer(revoked.ok?200:503,{phase:'login',revoked:revoked.ok},liquidate);
+        } catch { return answer(503,{phase:'login',revoked:false},liquidate); }
+      }
+      if (!session) return denied();
+      if (op==='session'){
+        if (!keys(input)) return malformed();
+        const check=session.phase==='inbox'?await page(session.token,{p_limit:1}):await eligibility(session.token);
+        if (!check.ok) return authFault(check.status)?denied():unavailable();
+        if (session.phase!=='inbox'&&check.data!==true) return denied();
+        return answer(200,{phase:session.phase,
+          ...(session.phase==='inbox'?{expires:session.expires}:{})});
+      }
+      if (op==='enroll'){
+        if (session.phase!=='start'||!keys(input)) return malformed();
+        const allowed=await eligibility(session.token);
+        if (!allowed.ok||allowed.data!==true) return allowed.status>=500?unavailable():denied();
+        const result=await upstream('POST','/auth/v1/factors',session.token,{
+          factor_type:'totp',issuer:'AGRYDEV',friendly_name:'AGRYDEV owner '+new Date(now*1000).toISOString().slice(0,19),
+        });
+        const {id,totp}=result.data??{};
+        if (!result.ok||!isRef(id)||typeof totp?.secret!=='string'||
+            !/^[A-Z2-7]{16,100}$/.test(totp.secret)||typeof totp?.qr_code!=='string'||
+            !totp.qr_code.startsWith('<svg')||totp.qr_code.length>200000)
+          return result.status===429?answer(429,{error:'try_later'}):unavailable();
+        return answer(200,{phase:'enroll',secret:totp.secret,qr:'data:image/svg+xml;utf-8,'+totp.qr_code},
+          await seal({phase:'challenge',token:session.token,factor:id,expires:session.expires},key,origin));
+      }
+      if (op==='verify'){
+        if (session.phase!=='challenge'||!keys(input,'code')||!code(input.code)) return malformed();
+        const allowed=await eligibility(session.token);
+        if (!allowed.ok||allowed.data!==true) return allowed.status>=500?unavailable():denied();
+        const factorPath='/auth/v1/factors/'+session.factor;
+        const challenge=await upstream('POST',factorPath+'/challenge',session.token,{factorId:session.factor});
+        if (!challenge.ok||!isRef(challenge.data?.id)) return challenge.status===429?
+          answer(429,{error:'try_later'}):unavailable();
+        const verify=await upstream('POST',factorPath+'/verify',session.token,{
+          challenge_id:challenge.data.id,code:input.code,
+        });
+        if (!verify.ok) return verify.status===429?answer(429,{error:'try_later'}):
+          verify.status>=500?unavailable():answer(400,{error:'code_not_verified'});
+        const token=verify.data?.access_token;
+        const claims=readAccess(token);
+        if (!claims||claims.sub!==session.claims.sub||claims.session_id!==session.claims.session_id||claims.aal!=='aal2'||claims.exp<=now) return denied();
+        const gate=await page(token,{p_limit:1});
+        if (!gate.ok) return authFault(gate.status)?denied():unavailable();
+        return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
+      }
+      if (session.phase!=='inbox') return denied(false);
+      if (op==='metrics'){
+        if (!keys(input,'p_days')||![7,30,90].includes(input.p_days)) return malformed();
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_overview_metrics',session.token,input);
+        if (!result.ok) return authFault(result.status)?denied():unavailable();
+        return answer(200,{data:metricsProjection(result.data,input.p_days)});
+      }
+      if (op==='page'){
+        if (keys(input,'p_limit')) Object.assign(input,{p_kind:null,p_before_received_at:null,p_before_reference:null});
+        if (!keys(input,'p_limit','p_kind','p_before_received_at','p_before_reference') ||
+            !Number.isInteger(input.p_limit)||input.p_limit<1||input.p_limit>21||
+            ![null,'contact','registration','partnership'].includes(input.p_kind)||
+            ((input.p_before_received_at===null)!==(input.p_before_reference===null))||
+            (input.p_before_received_at!==null&&
+              (typeof input.p_before_received_at!=='string'||input.p_before_received_at.length>60||
+               !Number.isFinite(Date.parse(input.p_before_received_at))||
+               !isSubmission(input.p_before_reference)))) return malformed();
+        const result=await page(session.token,input);
+        if (!result.ok) return authFault(result.status)?denied():unavailable();
+        return answer(200,{data:projectRows(result.data)});
+      }
+      if (!keys(input,'p_reference')||!isSubmission(input.p_reference)) return malformed();
+      const result=await upstream('POST','/rest/v1/rpc/agry_owner_inbox_detail',session.token,input);
+      if (!result.ok) return authFault(result.status)?denied():unavailable();
+      return answer(200,{data:projectRows(result.data,true)});
+    } catch { return unavailable(op==='signout'); }
+  };
+}
+
+export function createOwnerWorker(options){
+const ownerApi=createOwnerGateway(options);
+return {async fetch(request,env){
+  const response=await ownerApi(request,env);
+  if (response) return response;
+  const url=new URL(request.url);
+  const path=url.pathname;
+  const nav=['GET','HEAD'].includes(request.method);
+  const redirect=(to)=>new Response(null,{status:303,headers:{...noCache,location:to}});
+  if (nav&&path==='/'&&url.origin===ownerOrigin) return redirect(publicSite);
+  const dashboard=['/dashboard','/dashboard/','/dashboard/index.html'].includes(path);
+  const login=['/login','/login/','/login/index.html','/admin.html','/admin','/admin/'].includes(path);
+  if (nav&&dashboard&&url.origin===ownerOrigin) {
+    let session=null;
+    try {
+      if (env.AGRY_OWNER_SESSION_ENABLE==='1') {
+        const key=await importKey(env.AGRY_OWNER_SESSION_KEY);
+        if (key) session=await openCookie(request,key,url.origin,(options?.clock??nowSeconds)());
+      }
+    } catch {}
+    if (session?.phase!=='inbox') return redirect('/login/');
+  }
+  const page=await env.ASSETS.fetch(request);
+  if (!dashboard&&!login) return page;
+  const headers=new Headers(page.headers);
+  for (const [name,value] of Object.entries(noCache)) headers.set(name,value);
+  headers.set('content-security-policy',
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
+  return new Response(page.body,{status:page.status,headers});
+}};
+}
+export default createOwnerWorker();
