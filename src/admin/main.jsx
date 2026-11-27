@@ -1,0 +1,240 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {createClient} from '@supabase/supabase-js';
+import {ArrowLeft,ArrowRight,Check,ChevronRight,LockKeyhole,LogOut,RefreshCw,ShieldCheck,X} from 'lucide-react';
+import '../fonts.css';
+import './style.css';
+import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
+
+const url='https://qjfjbfwuvwyholifdaon.supabase.co';
+const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
+const enabled=import.meta.env.VITE_AGRY_ADMIN_ENABLE==='1' && /^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key||'');
+const client=enabled ? createClient(url,key,{
+  auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'},
+  global:{fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})}
+}) : null;
+
+const types={contact:'Contact',registration:'Registration',partnership:'Partnership'};
+const pageSize=20;
+const idleMs=10*60*1000;
+const timeFormat=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'});
+const formatTime=v=>{const time=new Date(v);return isNaN(time.getTime()) ? 'Unknown' : timeFormat.format(time)+' SAST';};
+const fields={name:'Full name',email:'Email address',phone:'Phone',track:'Programme',category:'Category',age:'Age',location:'Location',stage:'Business stage',landAccess:'Land access',growingSize:'Growing size',priorities:'Priorities',bottleneck:'Main bottleneck',organization:'Organisation',role:'Role',partnershipType:'Partnership type',cohortScale:'Cohort scale',meetingFormat:'Preferred meeting format',message:'Message'};
+const qrPrefix='data:image/svg+xml;utf-8,';
+function dataQr(v){
+  if(typeof v!=='string'||!v.startsWith(qrPrefix)||v.length>200000)return null;
+  // Never insert returned SVG as markup. Browser treats it only as a restricted image resource.
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(v.slice(qrPrefix.length));
+}
+function Brand(){return <div className="brand"><span className="brand-mark" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 100 100"><path d="M14 88 46 14h12L26 88H14Zm18 0 21-49h10L42 88H32Z" fill="#f7f9f8"/><path d="M52 14h12l28 74H80L52 14ZM45 33h10l19 55H64L45 33Z" fill="#7ce35b"/><path d="M25 66c13-10 26-15 39-17l-2 5c-12 2-24 7-35 17z" fill="#c86d44"/></svg></span><span><strong>AGRYDEV</strong><small>Operations workspace</small></span></div>;}
+function Notice({error,message}){return <>{error&&<p className="error" role="alert">{error}</p>}{message&&<p className="message" role="status">{message}</p>}</>;}
+function Action({children,...props}){return <button className="primary" {...props}>{children}</button>;}
+function SignInForm({busy,onSignIn}){
+ const [email,setEmail]=useState(''),[password,setPassword]=useState('');
+ return <form onSubmit={e=>{e.preventDefault();const value=password;setPassword('');void onSignIn(email.trim(),value);}}>
+   <label>Owner email<input type="email" autoComplete="username" autoCapitalize="none" spellCheck="false" required value={email} onChange={e=>setEmail(e.target.value)} maxLength={254}/></label>
+   <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} maxLength={1024}/></label>
+   <Action type="submit" disabled={busy}>{busy?'Checking sign-in…':'Sign in'} <ArrowRight size={17} aria-hidden="true"/></Action>
+ </form>;
+}
+function VerifyForm({busy,onVerify}){
+ const [code,setCode]=useState('');
+ return <form onSubmit={e=>{e.preventDefault();const value=code;setCode('');void onVerify(value);}}>
+   <label>Authenticator code<input type="text" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label>
+   <Action type="submit" disabled={busy}>{busy?'Verifying…':'Verify code'} <Check size={18} aria-hidden="true"/></Action>
+ </form>;
+}
+function SubmissionDetail({reference,onClose,onLock}){
+ const dialog=useRef(null);
+ const [record,setRecord]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(true);
+ useEffect(()=>{
+   dialog.current?.showModal();
+   return ()=>{if(dialog.current?.open)dialog.current.close();};
+ },[]);
+ useEffect(()=>{
+   const stop=new AbortController();
+   setBusy(true);
+   void client.rpc('agry_owner_inbox_detail',{p_reference:reference}).abortSignal(stop.signal).then(({data,error:e})=>{
+     if(stop.signal.aborted)return;
+     setBusy(false);
+     if(authError(e)){onLock('Your access changed. Sign in to continue.');return;}
+     if(e){setError('Could not load the submission. Close this panel and try again.');return;}
+     if(!data?.[0]){setError('This submission is no longer available.');return;}
+     setRecord(data[0]);
+   }).catch(()=>{if(!stop.signal.aborted){setBusy(false);setError('Could not load the submission. Close this panel and try again.');}});
+   return ()=>stop.abort();
+ },[reference,onLock]);
+ return <dialog ref={dialog} onCancel={onClose} aria-labelledby="submission-heading"><div className="dialog-head"><div><span className="eyebrow">Read-only record</span><h2 id="submission-heading">{reference}</h2></div><button type="button" className="square" onClick={onClose} aria-label="Close submission"><X size={20} aria-hidden="true"/></button></div>
+ <div className="dialog-body">
+   {busy&&<p role="status">Loading submission…</p>}{error&&<p className="error" role="alert">{error}</p>}
+   {record&&<><p className="record-meta">{types[record.kind]||'Submission'} · {formatTime(record.received_at)}<br/>Privacy notice: {record.privacy_notice_version}</p><dl>{Object.entries(fields).filter(([k])=>Object.hasOwn(record.fields||{},k)&&record.fields[k]!=='').map(([k,label])=><div key={k}><dt>{label}</dt><dd>{Array.isArray(record.fields[k])?record.fields[k].filter(v=>typeof v==='string').join(', '):(typeof record.fields[k]==='string'?record.fields[k]:null)}</dd></div>)}</dl></>}
+ </div></dialog>;
+}
+function authError(e){return Boolean(e&&(e.code==='42501'||e.code==='PGRST301'||e.code==='PGRST302'||e.status===401||e.status===403));}
+function InboxView({onLock}){
+ const [kind,setKind]=useState(''),[cursors,setCursors]=useState([null]),[rows,setRows]=useState([]),[busy,setBusy]=useState(true),[error,setError]=useState(''),[view,setView]=useState(null),[refresh,setRefresh]=useState(0);
+ const cursor=cursors[cursors.length-1];
+ const trigger=useRef(null);
+ useEffect(()=>{
+   const stop=new AbortController();
+   setBusy(true);setRows([]);setError('');
+   void client.rpc('agry_owner_inbox_page',{p_limit:pageSize+1,p_kind:kind||null,
+     p_before_received_at:cursor?.received_at||null,p_before_reference:cursor?.reference||null
+   }).abortSignal(stop.signal).then(({data,error:e})=>{
+     if(stop.signal.aborted)return;
+     setBusy(false);
+     if(authError(e)){onLock('Your access changed. Sign in to continue.');return;}
+     if(e){setError('Could not load the inbox. Try refreshing, or sign in again.');return;}
+     setRows(Array.isArray(data)?data:[]);
+   }).catch(()=>{if(!stop.signal.aborted){setBusy(false);setError('Could not load the inbox. Check your connection and retry.');}});
+   return ()=>stop.abort();
+ },[kind,cursor,refresh,onLock]);
+ const close=()=>{setView(null);requestAnimationFrame(()=>trigger.current?.focus());};
+ return <>
+       <section className="card" aria-labelledby="received-title"><div className="card-head"><div><h2 id="received-title">Incoming submissions</h2><p>Newest first · South Africa Standard Time</p></div><div className="tools">
+         <label><span className="sr-only">Submission type</span><select value={kind} onChange={e=>{setRows([]);setBusy(true);setError('');setCursors([null]);setKind(e.target.value);}}><option value="">All form types</option>{Object.entries(types).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+         <button className="secondary" onClick={()=>{setRows([]);setBusy(true);setRefresh(x=>x+1);}} disabled={busy}><RefreshCw size={16} aria-hidden="true"/> Refresh</button>
+       </div></div>
+       {error&&<p className="error card-note" role="alert">{error}</p>}
+       {busy?<p className="card-note" role="status">Loading submissions…</p>:!error&&(rows.length?
+       <ul className="list">{rows.slice(0,pageSize).map(r=><li key={r.reference}><div><b>{r.reference}</b><span>{formatTime(r.received_at)}</span></div><span className="tag">{types[r.kind]||'Submission'}</span><button className="read" onClick={e=>{trigger.current=e.currentTarget;setView(r.reference);}} aria-label={'View '+r.reference}>View <ArrowRight size={16} aria-hidden="true"/></button></li>)}</ul>
+       :<p className="card-note" role="status">No submissions found for this filter.</p>)}
+       <div className="pager"><button className="secondary" disabled={busy||cursors.length===1} onClick={()=>{setRows([]);setBusy(true);setCursors(xs=>xs.slice(0,-1));}}><ArrowLeft size={15} aria-hidden="true"/> Previous</button><span aria-live="polite">Page {cursors.length}</span><button className="secondary" disabled={busy||rows.length<=pageSize} onClick={()=>{const next=rows[pageSize-1];setRows([]);setBusy(true);setCursors(xs=>[...xs,next]);}}>Next <ArrowRight size={15} aria-hidden="true"/></button></div>
+       </section>
+   {view&&<SubmissionDetail reference={view} onClose={close} onLock={onLock}/>}
+ </>;
+}
+function Workspace({onLock,onSignOut}){
+ const [page,setPage]=useState('overview');
+ const heading=useRef(null);
+ const current=nav.find(x=>x.key===page)??nav[0];
+ const switchTo=next=>{
+  setPage(next);
+  requestAnimationFrame(()=>{window.scrollTo({top:0,left:0,behavior:'instant'});heading.current?.focus({preventScroll:true});});
+ };
+ useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
+ return <div className="shell field-office">
+   <a className="skip" href="#content">Skip to workspace content</a>
+   <aside className="side"><Brand/>
+    <div className="sidenav"><nav aria-label="Owner workspace">
+     {nav.map(({key,title,icon:Icon},i)=><React.Fragment key={key}>
+      {i===0&&<span className="side-label">Workspace</span>}
+      {i===6&&<span className="side-label operations-label">Operations</span>}
+      <button type="button" aria-current={page===key?'page':undefined} onClick={()=>switchTo(key)}>
+       <Icon size={18} aria-hidden="true"/><span>{title}</span>{page===key&&<i aria-hidden="true"/>}
+      </button>
+     </React.Fragment>)}
+    </nav></div>
+    <div className="side-footer"><p className="side-status"><span/> Owner workspace</p><a href={publicSite}>Back to the AGRYDEV website</a></div>
+   </aside>
+   <div className="workspace">
+    <header className="topbar"><span className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true"/><b>{current.title}</b></span>
+     <div className="top-actions"><span className="verified"><ShieldCheck size={17} aria-hidden="true"/> Two-step verified</span><button className="secondary" type="button" onClick={onSignOut}><LogOut size={17} aria-hidden="true"/> Sign out</button></div></header>
+    <main id="content" tabIndex="-1" className="content">
+     <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / ADMIN</p><h1 ref={heading} tabIndex="-1">{current.title}</h1><p className="intro">{subtitles[page]}</p></div>
+     {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={SubmissionDetail} formatTime={formatTime} types={types}/>
+       :page==='inbox'?<InboxView onLock={onLock}/>
+       :<PlanningPage view={page} onNavigate={switchTo}/>}
+    </main>
+    <footer><span>AGRYDEV · Operations workspace</span><a href={publicSite}>Back to the AGRYDEV website</a></footer>
+   </div>
+ </div>;
+}
+function App(){
+ const [phase,setPhase]=useState('login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
+ const lock=React.useCallback((why='')=>{
+   epoch.current++;locked.current=true;expiry.current=0;setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
+   // A fresh SDK instance is required even when revocation cannot reach Supabase.
+   // This instance stores no session in local/session storage.
+   void Promise.race([client?.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(()=>r({timedOut:true}),1400))])
+     .then(result=>{if(result?.timedOut||result?.error)window.location.replace(window.location.pathname);})
+     .catch(()=>{window.location.replace(window.location.pathname);})
+     .finally(()=>{locked.current=false;setBusy(false);});
+ },[]);
+ useEffect(()=>{
+   if(phase!=='login')heading.current?.focus();
+   if(phase==='login')return;
+   const activity=()=>{last.current=Date.now();};
+   const timer=setInterval(()=>{
+     if(Date.now()-last.current>=idleMs|| (expiry.current>0&&Date.now()>=expiry.current)){
+       clearInterval(timer);lock('Your workspace locked. Sign in to continue.');
+     }
+   },5000);
+   const hide=e=>{if(e.persisted)document.body.classList.add('workspace-parked');};
+   const show=e=>{if(e.persisted)window.location.replace(window.location.pathname);};
+   window.addEventListener('pointerdown',activity);window.addEventListener('keydown',activity);
+   window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);
+   return ()=>{clearInterval(timer);window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity);
+    window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
+ },[phase,lock]);
+ const remember=s=>{if(s?.expires_at)expiry.current=s.expires_at*1000;last.current=Date.now();};
+ async function step(fn,failure,{endSession=false}={}){
+   if(busy||locked.current)return;
+   const current=++epoch.current;
+   const valid=()=>epoch.current===current;
+   setBusy(true);setError('');setMessage('');
+   try{await fn(valid);}catch{
+     if(valid()){if(endSession)lock(failure);else setError(failure);}
+   }finally{if(valid())setBusy(false);}
+ }
+ function signIn(email,password){
+   return step(async valid=>{
+     const {data,error:e}=await client.auth.signInWithPassword({email,password});
+     if(!valid())return;if(e||!data.session)throw Error();
+     remember(data.session);
+     const access=await client.rpc('agry_may_enroll_owner_mfa');
+     if(!valid())return;
+     if(access.error||access.data!==true){lock('This account does not have access to the owner workspace.');return;}
+     const factors=await client.auth.mfa.listFactors();
+     if(!valid())return;if(factors.error)throw Error();
+     const verified=factors.data.totp.find(f=>f.status==='verified');
+     if(verified){setFactor({id:verified.id});setPhase('challenge');}
+     else setPhase('start');
+   },'Could not open the owner workspace. Check your sign-in details and connection, then try again.',{endSession:true});
+ }
+ function enroll(){
+   return step(async valid=>{
+     const {data,error:e}=await client.auth.mfa.enroll({factorType:'totp',issuer:'AGRYDEV',friendlyName:'AGRYDEV owner '+new Date().toISOString().slice(0,19)});
+     if(!valid())return;if(e||!data?.id||!data.totp?.secret)throw Error();
+     setFactor({id:data.id,secret:data.totp.secret,qr:dataQr(data.totp.qr_code)});
+     setPhase('enroll');
+   },'Could not create an authenticator setup. If this repeats, ask a trusted project administrator to review pending enrolments.');
+ }
+ function verify(code){
+   if(!/^[0-9]{6}$/.test(code)||!factor?.id)return;
+   return step(async valid=>{
+     const {error:e}=await client.auth.mfa.challengeAndVerify({factorId:factor.id,code});
+     if(!valid())return;if(e)throw Error();
+     const [level,session]=await Promise.all([client.auth.mfa.getAuthenticatorAssuranceLevel(),client.auth.getSession()]);
+     if(!valid())return;
+     if(level.error||level.data?.currentLevel!=='aal2'||session.error||!session.data.session){
+       lock('Two-step verification could not be checked. Sign in to try again.');return;
+     }
+     // An actual protected read verifies the server's role, assurance and active-factor rules.
+     const access=await client.rpc('agry_owner_inbox_page',{p_limit:1});
+     if(!valid())return;
+     if(access.error){lock('Could not verify owner access to the inbox. Sign in to try again.');return;}
+     remember(session.data.session);setFactor(null);setPhase('inbox');
+   },'That code could not be verified. Check your authenticator and try the next code.');
+ }
+ if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
+ if(phase==='inbox')return <Workspace onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
+ const options={
+  login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],
+  start:['Set up your authenticator','Add an authenticator app to secure the AGRYDEV owner account. The inbox remains locked until verification is complete.'],
+  enroll:['Set up your authenticator','Scan the code in your authenticator app. If you are signing in on the same phone, use the setup key instead.'],
+  challenge:['Verify your sign-in','Enter the six-digit code from your AGRYDEV entry in your authenticator app.'],
+ };
+ return <main className="gate" aria-labelledby="gate-title"><section className="gate-card"><Brand/>
+   <p className="eyebrow"><LockKeyhole size={14} aria-hidden="true"/> Private owner workspace</p><h1 id="gate-title" ref={heading} tabIndex={-1}>{options[phase][0]}</h1><p className="intro">{options[phase][1]}</p>
+   <Notice error={error} message={message}/>
+   {phase==='login'&&<SignInForm busy={busy} onSignIn={signIn}/>}
+   {phase==='start'&&<Action type="button" onClick={enroll} disabled={busy}>{busy?'Preparing setup…':'Set up authenticator'} <ArrowRight size={17} aria-hidden="true"/></Action>}
+   {phase==='enroll'&&factor&&<div className="factor">{factor.qr&&<img src={factor.qr} alt="Authenticator QR code" width="180" height="180"/>}<details><summary>Enter the setup key manually</summary><p>Treat this key like a password. Do not send or share it.</p><code>{factor.secret}</code></details></div>}
+   {(phase==='enroll'||phase==='challenge')&&<VerifyForm key={phase} busy={busy} onVerify={verify}/>}
+   {phase!=='login'&&<button type="button" className="secondary gate-logout" disabled={busy} onClick={()=>lock('You signed out of the workspace.')}><LogOut size={16} aria-hidden="true"/> Sign out</button>}
+   <footer><a href={publicSite}>Back to the AGRYDEV website</a></footer>
+ </section></main>;
+}
+createRoot(document.getElementById('root')).render(<App/>);

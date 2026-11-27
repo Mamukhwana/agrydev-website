@@ -5,6 +5,7 @@ const api = import.meta.env.VITE_AGRY_SUBMISSIONS_URL || '';
 const turnstileKey = import.meta.env.VITE_AGRY_TURNSTILE_SITE_KEY || '';
 const enabled = Boolean(api && turnstileKey);
 const captchaAction = 'agry_submission';
+const formFields = new Set(['name','email','phone','track','category','age','location','stage','landAccess','growingSize','bottleneck','organization','role','partnershipType','cohortScale','meetingFormat','message']);
 const contactMail = {contact:'info@agrydev.co.za',registration:'club@agrydev.co.za',partnership:'partners@agrydev.co.za'};
 const tracks = ['2027 Agric Youth Culture Development Program (Closes 6 Jan 2027)','Agrydev Farmers Club Membership','Youth Agri-Culture Camp (2027 Intake)','Agric Youth Culture Development Summit Pass'];
 const categories = ['Agri-Youth / Aspiring Founder','Urban / Peri-Urban Farmer','Small-Scale / Emerging Commercial Farmer'];
@@ -32,7 +33,7 @@ function Turnstile({kind, onToken, onError, attempt}) {
     }
     captchaLoader.then(widget=>{
       if(!active||!host.current) return;
-      id=widget.render(host.current,{sitekey:turnstileKey,action:captchaAction,size:'flexible',
+      id=widget.render(host.current,{sitekey:turnstileKey,action:captchaAction,size:'flexible','response-field':false,
         callback:onToken,'expired-callback':()=>onToken(''),'error-callback':()=>{onToken('');onError();}});
     }).catch(()=>{if(active)onError();});
     return ()=>{active=false;if(id!==undefined&&window.turnstile)window.turnstile.remove(id);};
@@ -72,18 +73,19 @@ export function EnquiryForm({kind, context=''}) {
    <a className="agry-contact-action" href={mailTo}>Email {mail} <ArrowRight aria-hidden="true"/></a>
  </div>;
  if(receipt) return <div role="status" tabIndex={-1} ref={outcome} className="agry-enquiry-fallback">
-   <strong>Submission received</strong><p>Your reference is {receipt}. Keep it for follow-up.</p>
+   <strong>Submission received</strong><p>Your reference is {receipt}. Save it for your records. No automatic confirmation email will be sent.</p>
  </div>;
  const submit=async e=>{
   e.preventDefault(); if(busy.current)return;
   if(!token){setError('Please complete verification before submitting.');return;}
   const form=new FormData(e.currentTarget), data={};
   for(const [key,value] of form){
-   if(typeof value==='string'&&value.trim()&&key!=='priorities')data[key]=value.trim();
+   if(typeof value==='string'&&value.trim()&&formFields.has(key))data[key]=value.trim();
   }
   if(form.has('priorities'))data.priorities=form.getAll('priorities');
   if(data.age)data.age=Number(data.age);
   data.privacyAcknowledged=form.has('privacyAcknowledged');
+  if(kind==='registration')data.ageConfirmed=form.has('ageConfirmed');
   const signature=JSON.stringify(data);
   if(request.current?.data!==signature)request.current={data:signature,key:crypto.randomUUID()};
   busy.current=true;setPhase('sending');setError('');
@@ -92,7 +94,7 @@ export function EnquiryForm({kind, context=''}) {
      body:JSON.stringify({kind,data,captchaToken:token,idempotencyKey:request.current.key}),signal:AbortSignal.timeout(12000)});
    if(!response.ok)throw new Error(errorMessage(response.status));
    const result=await response.json();
-   if(![200,201].includes(response.status)||typeof result.reference!=='string'||!result.reference.trim())throw new Error(errorMessage(500));
+   if(![200,201].includes(response.status)||typeof result.reference!=='string'||!/^AGRY-[0-9A-F]{24}$/.test(result.reference)||result.notification!=='off')throw new Error(errorMessage(500));
    setReceipt(result.reference);
   }catch(err){
    setError(err?.message?.startsWith('We couldn’t')||[400,403,409,413,422,429].some(code=>err?.message===errorMessage(code))?err.message:errorMessage(500));
@@ -111,7 +113,7 @@ export function EnquiryForm({kind, context=''}) {
     <Field name="phone" label="Mobile / WhatsApp number" type="tel" autoComplete="tel" maxLength={35} required={kind==='registration'}/>
     {kind==='contact'&&<Field name="message" label="How can we help?" type="textarea" maxLength={2000} required wide/>}
     {kind==='registration'&&<>
-      <Field name="age" label="Age" type="number" min={18} max={120}/>
+      <Field name="age" label="Age (optional)" type="number" min={18} max={120}/>
       <Field name="location" label="City / Province" autoComplete="address-level2"/>
       <Field name="category" label="Farmer / Applicant Category" options={categories} initial={categories.includes(context)?context:''}/>
       <Field name="stage" label="Current Commercial Stage" options={['Ideation / Pre-Launch','Active Grower — Informal','Registered Agribusiness (CIPC)']}/>
@@ -133,7 +135,8 @@ export function EnquiryForm({kind, context=''}) {
       <Field name="message" label="Briefing Notes" type="textarea" maxLength={2000} wide/>
     </>}
    </div>
-   <p className="agry-form-note">AGRYDEV uses these details to review and respond to this request. Don’t include identity numbers, bank details or documents. Contact {mail} with privacy questions.</p>
+   {kind==='registration'&&<label className="agry-check"><input type="checkbox" name="ageConfirmed" required/><span>I am at least 18 years old. *</span></label>}
+   <p className="agry-form-note">AGRYDEV stores these details to review and respond to your request. Authorised staff can review the submission in a protected workspace. Cloudflare Turnstile checks for spam. No automatic confirmation email is sent. Don’t include ID numbers, bank details, documents, or information about children. Contact {mail} with privacy questions.</p>
    <label className="agry-check"><input type="checkbox" name="privacyAcknowledged" required/><span>I understand how AGRYDEV will use the information in this request. *</span></label>
    <Turnstile kind={kind} onToken={setToken} onError={unavailable} attempt={attempt}/>
    {error&&<p className="agry-form-error" role="alert">{error}</p>}
