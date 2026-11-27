@@ -117,3 +117,34 @@ test('overview respects MFA, date limits and synthetic exclusions',async()=>{
   await assert.rejects(metrics(365),e=>e.code==='22023');
  });
 });
+
+test('site settings keep owner drafts private, require a current revision and publish only allowlisted metadata', async()=>{
+ for(const name of ['202611270010_agry_cms.sql','202611270013_agry_site_settings.sql']){
+  await db.exec(await readFile(new URL('../supabase/pending/'+name,import.meta.url),'utf8'));
+ }
+ const command=(scope,action,rev=null,data=null)=>db.query('select public.agry_owner_settings($1,$2,$3,$4) value',[scope,action,rev,data])
+   .then(r=>r.rows[0].value);
+ const published=scope=>db.query('select public.agry_public_settings($1) value',[scope]).then(r=>r.rows[0].value);
+ const asOwner=f=>check('authenticated',owner,'aal2',f);
+ await denied(check('anon',null,'aal1',()=>command('site','read')));
+ await denied(check('authenticated',owner,'aal1',()=>command('site','read')));
+ assert.equal(await published('camps'),null);
+ assert.equal((await asOwner(()=>command('site','read'))).revision,0);
+ await assert.rejects(asOwner(()=>command('site','save',0,{image:'javascript:alert(1)'})),{code:'22023'});
+ await assert.rejects(asOwner(()=>command('site','save',0,{bogus:'hidden'})),{code:'22023'});
+ assert.equal((await asOwner(()=>command('site','save',0,{name:'Example farm',description:'Example description'}))).revision,1);
+ assert.equal(await published('camps'),null);
+ assert.deepEqual(await asOwner(()=>command('site','publish',0)),{status:'conflict'});
+ assert.equal((await asOwner(()=>command('site','publish',1))).revision,2);
+ await asOwner(()=>command('camps','save',0,{title:'Test series',image:'https://example.org/photo.jpg'}));
+ assert.deepEqual(await check('anon',null,'aal1',()=>published('camps')),{site:{name:'Example farm',description:'Example description'}});
+ await asOwner(()=>command('camps','publish',1));
+ assert.equal((await published('camps')).camps.title,'Test series');
+ assert.equal((await published('home')).camps,undefined);
+ await db.exec("insert into agry_private.cms_documents(kind,slug,title) values('page','fixture-page','Fixture')");
+ await asOwner(()=>command('page:fixture-page','save',0,{title:'Private title'}));
+ await assert.rejects(asOwner(()=>command('page:fixture-page','publish',1)),{code:'22023'});
+ assert.equal((await published('page:fixture-page'))['page:fixture-page'],undefined);
+ await asOwner(()=>command('camps','save',2,{}));await asOwner(()=>command('camps','publish',3));
+ assert.deepEqual((await published('camps')).camps,{});
+});

@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ArrowRight,BarChart3,CalendarDays,ChevronRight,ClipboardList,ExternalLink,FileText,Images,Inbox,LayoutDashboard,Link2,ListTree} from 'lucide-react';
+import {ArrowRight,BarChart3,CalendarDays,ChevronRight,ClipboardList,ExternalLink,FileText,Images,Inbox,LayoutDashboard,Link2,ListTree,Settings2} from 'lucide-react';
 import photoCredits from '../credits.json';
 
 export const publicSite='https://mamukhwana.github.io/agrydev-website/';
@@ -19,6 +19,7 @@ export const nav=[
  {key:'redirects',title:'URLs & redirects',icon:Link2},
  {key:'inbox',title:'Submission inbox',icon:Inbox},
  {key:'analytics',title:'Analytics',icon:BarChart3},
+ {key:'settings',title:'Site Settings',icon:Settings2},
 ];
 export const subtitles={
  overview:'See recent website submissions and what’s connected in your workspace.',
@@ -28,6 +29,7 @@ export const subtitles={
  media:'Review the photographs bundled with this site release and their attribution.',
  redirects:'Check existing website links and plan any required redirects.',
  inbox:'Review website enquiries and registrations. This inbox is read-only.',
+ settings:'Manage site defaults and SEO for individual pages and posts.',
  analytics:'Connect verified website analytics before relying on any numbers here.',
 };
 const desk=[

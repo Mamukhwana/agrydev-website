@@ -14,7 +14,7 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "assembly-read":100,"assembly-save":205120,"assembly-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
+const limits = {"site-settings":4500,attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "assembly-read":100,"assembly-save":205120,"assembly-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -346,6 +346,17 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
       }
       if (session.phase!=='inbox') return denied(false);
+      if(op==='site-settings'){
+        if(env.AGRY_OWNER_CMS_ENABLE!=='1')return answer(404,{error:'not_found'});
+        const mode=input.p_action;
+        const fields=mode==='read'?['p_scope','p_action']:mode==='save'?['p_scope','p_action','p_revision','p_data']:['p_scope','p_action','p_revision'];
+        if(!['read','save','publish'].includes(mode)||!keys(input,...fields)||typeof input.p_scope!=='string'||input.p_scope.length>85)return malformed();
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_settings',session.token,input,true);
+        if(!result.ok)return authFault(result.status)?denied():result.code==='22023'?malformed():unavailable();
+        if(result.data?.status==='conflict')return answer(409,{error:'revision_conflict'});
+        if(result.data?.scope!==input.p_scope||!Number.isSafeInteger(result.data.revision))return unavailable();
+        return answer(200,{data:result.data});
+      }
       if(op.startsWith('assembly-')){
         if(env.AGRY_OWNER_ASSEMBLY_ENABLE!=='1')return answer(404,{error:'not_found'});
         const operation=op.slice(9);

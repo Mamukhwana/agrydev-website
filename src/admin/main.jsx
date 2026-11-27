@@ -8,6 +8,7 @@ import '../fonts.css';
 import './style.css';
 import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
 import ContentEditor from './ContentEditor.jsx';
+import SiteSettings from './SiteSettings.jsx';
 import PageEditing from './PageEditing.jsx';
 import {siteLocation,isEditionPage,isCmsSlug} from './current-page.mjs';
 
@@ -24,7 +25,7 @@ function ownerRequest(op,input={},options={}){
     headers:{'content-type':'application/json','x-agry-owner-request':'1'},body:JSON.stringify(input),
   }).then(async result=>({status:result.status,ok:result.ok,data:await result.json()}));
 }
-const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics',agry_owner_content_read:'content-read',
+const rpcCalls={agry_owner_settings:'site-settings',agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics',agry_owner_content_read:'content-read',
   agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare',
   agry_owner_assembly_read:'assembly-read',agry_owner_assembly_save:'assembly-save',agry_owner_assembly_release:'assembly-release',agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save',agry_owner_section_release:'section-release',
   agry_owner_cms_list:'cms-list',agry_owner_cms_read:'cms-read',agry_owner_cms_create:'cms-create',
@@ -212,7 +213,7 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
           <PageEditing openLiveEditor={isEditionPage(requested)} initialPage={initialEdit} initialCms={editCms?{kind:params.get('edit_kind'),slug:params.get('edit_slug')}:null}
            client={client} onLock={onLock} allowPublish={import.meta.env.VITE_AGRY_OWNER_CMS_ENABLE==='1'} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>:
           <ContentEditor initialPage={initialEdit} client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>)
-       :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
+       :page==='settings'?<SiteSettings client={client}/>:page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
     <footer><span>AGRYDEV · Operations workspace</span><a href={siteHref}>Back to the AGRYDEV website</a></footer>

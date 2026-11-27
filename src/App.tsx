@@ -1,3 +1,4 @@
+import {applySeo,fetchSettings,nativePaths,seo} from './seo.mjs';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import PublicCms from './PublicCms.jsx';
 import PageAssembly from './PageAssembly.jsx';
@@ -145,7 +146,7 @@ function HeroAgritechIllustration({ onOpenCamp, onOpenClub }) {
       <span>SMART YIELD TELEMETRY</span><strong>+3.4x Commercial Margin</strong>
     </div>
     <div className="brief-routes">
-      <a href="#/camps" onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();onOpenCamp();}}}>
+      <a href={editionHref('camps')} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();onOpenCamp();}}}>
         <strong>Youth Agri Camps</strong><span>Hands-on 2027 bootcamps</span><ArrowRight/>
       </a>
       <button type="button" onClick={onOpenClub}>
@@ -524,9 +525,21 @@ const SUMMIT_PASSES = [
 ];
 
 const pageNames = { home:'Home & Ecosystem', camps:'Youth Agri-Culture Camps', summit:'Agric Youth Culture Development Summit', corporate:'Corporate & ESD', 'photo-credits':'Image Attribution' };
+function entryPage(){
+  return document.querySelector('meta[name="agry-entry-page"]')?.getAttribute('content');
+}
+function localHref(relative){
+  const entry=entryPage();
+  return new URL(relative,new URL(entry&&entry!=='home'?'../':'./',window.location.href)).href;
+}
+function editionHref(page){
+  const entry=entryPage();
+  if(!entry)return '#/'+page;
+  return localHref(Object.hasOwn(nativePaths,page)?nativePaths[page]||'./':'./#/'+page);
+}
 function fromHash() {
   const id = window.location.hash.slice(2);
-  return Object.hasOwn(pageNames,id) ? id : 'home';
+  return Object.hasOwn(pageNames,id) ? id : (entryPage()||'home');
 }
 function Photo({src, alt, variant='', eager=false}) {
   return <figure className={'mc-photo ' + variant}><img src={src} alt={alt} loading={eager?'eager':'lazy'} decoding="async" fetchPriority={eager?'high':undefined}/></figure>;
@@ -537,7 +550,7 @@ const editorialStudy = 'C3';
 const ArrowRight = ({className=''}) => <svg aria-hidden="true" focusable="false" width="16" height="16" className={className} viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" d="M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8"/></svg>;
 
 function RouteLink({page, onNavigate, active, children, className='', ...props}) {
-  return <a {...props} href={'#/'+page} aria-current={active?'page':undefined} className={'studio-route '+className}
+  return <a {...props} href={editionHref(page)} aria-current={active?'page':undefined} className={'studio-route '+className}
     onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented){e.preventDefault();onNavigate(page);}}}>{children}</a>;
 }
 
@@ -547,7 +560,23 @@ export default function App({editor=null}={}) {
   const activePage=editor?.page??routePage;
   const [dynamicRoute]=useState(()=>import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search):null);
   const [published,setPublished]=useState({});
-  const setCmsTitle=React.useCallback(title=>{document.title='AGRYDEV | '+title;},[]);
+  const [cmsMeta,setCmsMeta]=useState({});
+  const seoScope=dynamicRoute?(dynamicRoute.slug?dynamicRoute.kind+':'+dynamicRoute.slug:dynamicRoute.kind==='post'?'blog':'pages'):activePage==='photo-credits'?'credits':activePage;
+  const [seoSnapshot,setSeoSnapshot]=useState(null);
+  useEffect(()=>{
+    if(editor)return;
+    const ctrl=new AbortController();
+    fetchSettings(seoScope,import.meta.env.VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY,AbortSignal.any([ctrl.signal,AbortSignal.timeout(4500)]))
+      .then(data=>{if(!ctrl.signal.aborted)setSeoSnapshot({scope:seoScope,data});}).catch(()=>{});
+    return ()=>ctrl.abort();
+  },[seoScope,Boolean(editor)]);
+  useEffect(()=>{
+    if(editor)return;
+    const baseReady=seoSnapshot?.scope===seoScope;
+    // Keep crawler-ready build-time tags intact when runtime settings are unavailable on a direct native route.
+    if(!baseReady&&entryPage()===seoScope&&!location.search&&!location.hash)return;
+    applySeo(seo(seoScope,baseReady?seoSnapshot.data:null,dynamicRoute?cmsMeta:{}));
+  },[seoScope,seoSnapshot,cmsMeta,dynamicRoute,Boolean(editor)]);
   const [assembly,setAssembly]=useState(null);
   const override=(section,key,fallback)=>editor?.copy?.[section]?.[key]??published[activePage+':'+section]?.[key]??fallback;
   useEffect(()=>{
@@ -616,7 +645,6 @@ export default function App({editor=null}={}) {
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
-  useEffect(() => {document.title = 'AGRYDEV | '+pageNames[activePage];}, [activePage]);
   useEffect(() => {
     const onKey = e => {
       if (e.key !== 'Escape') return;
@@ -648,6 +676,12 @@ export default function App({editor=null}={}) {
   }, [clubModalOpen, partnerModalOpen]);
   const navigateToPage = (pageId) => {
     if (editor||!Object.hasOwn(pageNames,pageId)) return;
+    if(entryPage()){
+      const target=editionHref(pageId);
+      if(window.location.href!==target)window.location.assign(target);
+      else window.scrollTo(0,0);
+      return;
+    }
     if(dynamicRoute){
       const url=new URL('./',window.location.href);url.hash='/'+pageId;
       window.location.assign(url);return;
@@ -837,7 +871,7 @@ export default function App({editor=null}={}) {
       {/* ===================================================================== */}
       {/* VIEW 1: HOME & ECOSYSTEM (FULL BRIGHT LANDING PAGE EXPERIENCE)        */}
       {/* ===================================================================== */}
-      {dynamicRoute&&<PublicCms route={dynamicRoute} onTitle={setCmsTitle}/>}
+      {dynamicRoute&&<PublicCms route={dynamicRoute} onMetadata={setCmsMeta}/>}
       {!dynamicRoute && activePage === 'home' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-home">
           <PageAssembly page={activePage} rows={assemblyRows} editor={editor}>
@@ -1752,7 +1786,7 @@ export default function App({editor=null}={}) {
                     Farmers Club Application Portal
                   </button>
                 </li>
-                {import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'&&<><li><a href="?blog=1" className="hover:text-[#7CE35B] transition-colors">AGRYDEV Journal</a></li><li><a href="?pages=1" className="hover:text-[#7CE35B] transition-colors">More from AGRYDEV</a></li></>}
+                {import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'&&<><li><a href={localHref('?blog=1')} className="hover:text-[#7CE35B] transition-colors">AGRYDEV Journal</a></li><li><a href={localHref('?pages=1')} className="hover:text-[#7CE35B] transition-colors">More from AGRYDEV</a></li></>}
               </ul>
             </div>
 
