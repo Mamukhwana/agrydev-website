@@ -140,6 +140,9 @@ try {
   await p.getByLabel('Rights status').selectOption('owned');
   await p.getByRole('button',{name:'Upload 1 privately'}).click();
   await p.getByRole('heading',{name:'crop-rows.png'}).waitFor();
+  await p.getByText('1 image shown',{exact:true}).waitFor();
+  await p.waitForFunction(()=>document.querySelector('.media-tile .media-visual img')?.naturalWidth>0);
+  assert.match(await p.locator('.media-tile .media-visual img').getAttribute('src'),/^blob:/);
   const previewResponse=p.waitForResponse(r=>r.url().endsWith(direct?'/agry_owner_media_inline_read':'/__owner-api/media-preview'));
   await p.getByRole('button',{name:'Preview crop-rows.png'}).click();
   await p.waitForFunction(()=>document.querySelector('dialog img')?.naturalWidth>0);
@@ -219,6 +222,9 @@ try {
   await p.getByLabel('Rights status').selectOption('owned');
   await p.getByRole('button',{name:'Upload 1 privately'}).click();
   await p.getByRole('heading',{name:'crop-rows.png'}).waitFor();
+  await p.getByText('1 image shown',{exact:true}).waitFor();
+  await p.waitForFunction(()=>document.querySelector('.media-tile .media-visual img')?.naturalWidth>0);
+  assert.match(await p.locator('.media-tile .media-visual img').getAttribute('src'),/^blob:/);
   const previewResponse=p.waitForResponse(r=>r.url().endsWith('/__owner-api/media-preview'));
   await p.getByRole('button',{name:'Preview crop-rows.png'}).click();
   await p.waitForFunction(()=>document.querySelector('dialog img')?.naturalWidth>0);

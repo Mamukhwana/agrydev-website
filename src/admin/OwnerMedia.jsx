@@ -17,6 +17,39 @@ const errorText={
  invalid_request:'Check the file and required text, and try again.'
 };
 const endpoint='/__owner-api/';
+const thumbnailQueue=[];
+let thumbnailActive=0;
+function runThumbnails(){
+ while(thumbnailActive<3&&thumbnailQueue.length){
+  const {signal,read,done,reject}=thumbnailQueue.shift();
+  if(signal.aborted){reject(new DOMException('Aborted','AbortError'));continue;}
+  thumbnailActive++;
+  Promise.resolve().then(read).then(done,reject).finally(()=>{thumbnailActive--;runThumbnails();});
+ }
+}
+function AssetThumbnail({asset,load,active}){
+ const tile=useRef(null),[url,setUrl]=useState(''),[failed,setFailed]=useState(false);
+ useEffect(()=>{
+  setUrl('');setFailed(false);
+  if(!active)return;
+  const ctrl=new AbortController();let objectUrl,observer;
+  const start=()=>void new Promise((done,reject)=>{
+   thumbnailQueue.push({signal:ctrl.signal,read:()=>load('media-preview',{id:asset.id},true,ctrl.signal,true),done,reject});
+   runThumbnails();
+  }).then(blob=>{
+   if(!ctrl.signal.aborted){ objectUrl=URL.createObjectURL(blob);setUrl(objectUrl); }
+  }).catch(()=>{if(!ctrl.signal.aborted)setFailed(true);});
+  if(typeof IntersectionObserver==='function'&&tile.current){
+   observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start();}},{rootMargin:'160px'});
+   observer.observe(tile.current);
+  }else start();
+  return ()=>{observer?.disconnect();ctrl.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+ },[asset.id,asset.updatedAt,active,load]);
+ return <div className="media-visual" ref={tile}>
+  {url&&!failed?<img src={url} alt="" decoding="async" onError={()=>setFailed(true)}/>:<FileImage size={28} aria-hidden="true"/>}
+  <span>{asset.mime.split('/')[1].toUpperCase()} {asset.width} × {asset.height}</span>
+ </div>;
+}
 const nameRights=r=>rightOptions.find(x=>x[0]===r)?.[1]||'Needs rights review';
 const asSize=n=>n>=1048576?(n/1048576).toFixed(2)+' MiB':Math.ceil(n/1024)+' KB';
 const at=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeZone:'Africa/Johannesburg'});
@@ -38,9 +71,11 @@ export function OwnerMedia({onLock,getAccessToken,directClient}){
  [failure,setFailure]=useState(''),[message,setMessage]=useState(''),[queue,setQueue]=useState([]),[drag,setDrag]=useState(false),[edition,setEdition]=useState(null),[thumb,setThumb]=useState(null);
  const calls=useRef(new Set()),lock=useRef(onLock),mounted=useRef(true),chooser=useRef(null),dialog=useRef(null),returnFocus=useRef(null),loadedMore=useRef(false),loadId=useRef(0);
  lock.current=onLock;
- const withCall=useCallback(async(op,data,preview=false,externalSignal)=>{
+ const withCall=useCallback(async(op,data,preview=false,externalSignal,background=false)=>{
   const controller=new AbortController();calls.current.add(controller);
-  if(externalSignal)externalSignal.addEventListener('abort',()=>controller.abort(),{once:true});
+  const cancel=()=>controller.abort();
+  if(externalSignal?.aborted)cancel();
+  else externalSignal?.addEventListener('abort',cancel,{once:true});
   try{
    let r=directClient?await privateOwnerMedia({op,data,signal:controller.signal,client:directClient,getAccessToken,origin:location.origin}):await req(op,data,controller.signal);
    if(!directClient&&r.status===401&&getAccessToken&&!controller.signal.aborted){
@@ -52,13 +87,13 @@ export function OwnerMedia({onLock,getAccessToken,directClient}){
      }
     }
    }
-   if(r.status===401||r.status===403){lock.current('Your owner access changed. Sign in to continue.');throw new Error('Media access ended.');}
+   if(r.status===401&&!background){lock.current('Your owner access changed. Sign in to continue.');throw new Error('Media access ended.');}
    if(preview&&r.ok){const t=r.headers.get('content-type');if(!accepted.includes(t))throw new Error('Private preview is unavailable.');return await r.blob();}
    const p=await r.json().catch(()=>null);
    if(!r.ok)throw new Error(errorText[p?.error]||'The media operation did not complete. Try again.');
    if(!p||!Object.hasOwn(p,'data'))throw new Error('Unexpected media response.');
    return p;
-  }finally{calls.current.delete(controller);}
+  }finally{externalSignal?.removeEventListener('abort',cancel);calls.current.delete(controller);}
  },[getAccessToken,directClient]);
  const read=useCallback(async(target,after=null)=>{
   if(loadedMore.current&&after)return;
@@ -160,10 +195,11 @@ export function OwnerMedia({onLock,getAccessToken,directClient}){
    {failure&&<p role="alert" className="error media-note">{failure} <button type="button" className="read" onClick={()=>void read(archived)} disabled={busy||loading}>Refresh</button></p>}
    {message&&<p role="status" className="message media-note">{message}</p>}
    {loading&&<p role="status" className="media-note">Loading private images…</p>}
+   {!loading&&rows.length>0&&<p className="media-note">{rows.length} {rows.length===1?'image':'images'} shown{more?' so far':''}</p>}
    {!failure&&!loading&&!rows.length&&<p className="media-empty">{archived?'Trash is empty.':'There are no uploaded images yet.'}</p>}
    <div className="media-grid">
     {rows.map(a=><article className="media-tile" key={a.id}>
-     <div className="media-visual"><FileImage size={28} aria-hidden="true"/><span>{a.mime.split('/')[1].toUpperCase()} {a.width} × {a.height}</span></div>
+     <AssetThumbnail asset={a} load={withCall} active={!archived}/>
      <div className="media-info"><h3>{a.filename}</h3><p>{a.alt}</p><small>{asSize(a.size)} · {at.format(new Date(a.createdAt))}</small><small>{nameRights(a.rights)} · {a.references} {a.references===1?'reference':'references'}</small></div>
      <div className="media-tile-actions">{archived?<IconButton Icon={RotateCcw} className="secondary" onClick={e=>open('restore',a,e.currentTarget)}>Restore</IconButton>:<>
       <IconButton Icon={Eye} className="read" onClick={e=>open('preview',a,e.currentTarget)} aria-label={'Preview '+a.filename}>Preview</IconButton>
