@@ -11,7 +11,7 @@ function SafeBody({body}){
  })}</div>;
 }
 const link=entry=>'?'+new URLSearchParams({[entry.kind]:entry.slug});
-export default function PublicCms({route,onTitle}){
+export default function PublicCms({route,onMetadata}){
  const {kind,slug}=route;
  const [view,setView]=useState({key:'',state:'loading',items:[]});
  const key=kind+':'+(slug||'*');
@@ -22,10 +22,10 @@ export default function PublicCms({route,onTitle}){
    .then(items=>{
     if(ctrl.signal.aborted)return;
     setView({key,state:'ready',items});
-    if(slug&&items[0]?.title)onTitle?.(items[0].title);
+    if(slug&&items[0]?.title)onMetadata?.({title:items[0].title,excerpt:items[0].excerpt});
    }).catch(()=>{if(!ctrl.signal.aborted)setView({key,state:'failure',items:[]});});
   return ()=>ctrl.abort();
- },[kind,slug,key,onTitle]);
+ },[kind,slug,key,onMetadata]);
  const ready=view.key===key&&view.state==='ready';
  const current=ready&&slug?view.items[0]:null;
  return <main id="main-content" tabIndex={-1} className="agry-cms-main flex-1">

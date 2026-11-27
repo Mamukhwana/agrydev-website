@@ -30,6 +30,9 @@ jobs:
           VITE_AGRY_PUBLIC_CMS_ENABLE: '1'
           VITE_AGRY_PUBLIC_ASSEMBLY_ENABLE: '1'
           VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY: ${{ vars.AGRY_PUBLIC_CMS_PUBLISHABLE_KEY }}
+      - run: node scripts/build-public-seo.mjs
+        env:
+          VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY: ${{ vars.AGRY_PUBLIC_CMS_PUBLISHABLE_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
