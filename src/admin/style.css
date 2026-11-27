@@ -243,3 +243,7 @@ dl>div{padding-block:12px;border-top:1px solid var(--rule)}
 .owner-site-bar a{background:#204c3d;font-weight:650}
 .owner-site-bar a:hover,.owner-site-bar button:hover{background:#305f4d}
 .owner-site-bar a:focus-visible,.owner-site-bar button:focus-visible{outline:2px solid #a7f796;outline-offset:2px}
+.layout-actions{display:flex;align-items:end;flex-wrap:wrap;gap:.55rem;margin-bottom:1rem}
+.layout-actions label{display:grid;gap:.3rem;font-size:.83rem;font-weight:650}
+.layout-actions select{font:inherit;border:1px solid #bad2c4;border-radius:.55rem;min-height:40px;padding:.35rem .65rem;background:white;color:#153e31;max-width:100%}
+.layout-actions [aria-pressed=true]{background:#1b624c;border-color:#1b624c;color:#fff}

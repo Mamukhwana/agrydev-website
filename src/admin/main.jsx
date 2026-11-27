@@ -8,6 +8,7 @@ import '../fonts.css';
 import './style.css';
 import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
 import ContentEditor from './ContentEditor.jsx';
+import PageEditing from './PageEditing.jsx';
 
 const url='https://qjfjbfwuvwyholifdaon.supabase.co';
 const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
@@ -23,7 +24,8 @@ function ownerRequest(op,input={},options={}){
   }).then(async result=>({status:result.status,ok:result.ok,data:await result.json()}));
 }
 const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics',agry_owner_content_read:'content-read',
-  agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare'};
+  agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare',
+  agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save'};
 const directRoute=next=>{
   if(sdkAttach&&window.location.pathname!==next){
     window.history.replaceState(null,'',next);
@@ -178,7 +180,9 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
      {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={props=><SubmissionDetail {...props} client={client}/>} formatTime={formatTime} types={types}/>
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
        :page==='pages'&&import.meta.env.VITE_AGRY_OWNER_CONTENT_ENABLE==='1'?
-        <ContentEditor client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>
+        (import.meta.env.VITE_AGRY_OWNER_LAYOUT_ENABLE==='1'?
+          <PageEditing client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>:
+          <ContentEditor client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>)
        :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>

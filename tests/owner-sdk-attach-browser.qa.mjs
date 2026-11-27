@@ -12,6 +12,7 @@ const build=resolve(process.argv[2]||'dist-owner-session');
 const provider='https://qjfjbfwuvwyholifdaon.supabase.co';
 const workerOff=process.env.AGRY_ATTACH_WORKER_OFF==='1';
 const contentMode=process.env.AGRY_QA_CONTENT==='1';
+const layoutMode=contentMode&&process.env.AGRY_QA_LAYOUT==='1';
 const host=contentMode?'127.0.0.1':new URL(origin).hostname;
 const browserOrigin='https://'+host;
 const responses={'.html':'text/html','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2'};
@@ -30,7 +31,7 @@ try {
   const der=openssl(['pkey','-pubin','-outform','DER'],pub);
   const spki=createHash('sha256').update(der).digest('base64');
   if(contentMode)content=await (await import('./fixtures/content-postgres.mjs')).contentDatabase({release:true});
-  const f=fixture({contentRpc:content?.rpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
+  const f=fixture({contentRpc:content?.rpc,layoutRpc:content?.layoutRpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
   let port;
   server=createServer({key:await readFile(join(tmp,'key.pem')),cert:await readFile(join(tmp,'cert.pem'))},
     async (req,res)=>{
@@ -52,7 +53,7 @@ try {
         const r=await f.worker.fetch(new Request(origin+req.url,{
           method:req.method,headers,...(n?{body:Buffer.concat(chunks)}:{}),
         }),{...environment,AGRY_OWNER_SESSION_MODE:'sdk-attach',
-          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',ASSETS:{fetch:async req=>{
+          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',AGRY_OWNER_LAYOUT_ENABLE:layoutMode?'1':'0',ASSETS:{fetch:async req=>{
           const url=new URL(req.url);
           const p=resolve(build,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
           if(!p.startsWith(build+sep))return new Response(null,{status:400});
@@ -60,7 +61,10 @@ try {
           catch{return new Response(null,{status:404});}
         }}});
         if(r.status>=400&&req.url.startsWith('/__owner-api/'))denied.push([req.url,r.status]);
-        res.writeHead(r.status,Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
+        const responseHeaders=Object.fromEntries(r.headers);
+        if(layoutMode&&responseHeaders['content-security-policy'])
+          responseHeaders['content-security-policy']=responseHeaders['content-security-policy'].replace(origin+'/builder-preview.html',local+'/builder-preview.html');
+        res.writeHead(r.status,responseHeaders).end(Buffer.from(await r.arrayBuffer()));
       }catch {res.writeHead(503).end();}
     });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
@@ -177,6 +181,36 @@ try {
   await toolbar.getByRole('link',{name:'Dashboard'}).click();
   await at('/dashboard/');
   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  if(layoutMode){
+    const goLayout=async()=>{
+      await p.getByRole('button',{name:'Pages & notice'}).click();
+      await p.getByRole('button',{name:'Visual builder'}).click();
+      await p.getByRole('heading',{name:'Layout drafts'}).waitFor();
+    };
+    await goLayout();
+    await p.getByRole('button',{name:'Start with existing section copy'}).click();
+    await p.getByText('Editable section copy added', {exact:false}).waitFor();
+    const firstHeading=p.getByLabel('Heading text',{exact:true}).first();
+    const newHeading='Synthetic layout draft title';
+    await firstHeading.fill(newHeading);
+    await p.getByRole('button',{name:'HTML / CSS',exact:true}).first().click();
+    await p.getByLabel('HTML',{exact:true}).fill('<p class="fixture-report">Local layout preview</p>');
+    await p.getByLabel('CSS',{exact:true}).fill('.fixture-report{color:rgb(12, 44, 66)}');
+    await p.getByRole('button',{name:'Preview code'}).click();
+    const preview=p.frameLocator('iframe[title="Sandboxed custom HTML and CSS preview"]').getByText('Local layout preview');
+    await preview.waitFor();
+    assert.equal(await preview.evaluate(el=>getComputedStyle(el).color),'rgb(12, 44, 66)');
+    await p.getByRole('button',{name:'Save layout draft'}).click();
+    await p.getByText('Layout draft saved. The public page is unchanged.').waitFor();
+    await p.reload();
+    await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    await goLayout();
+    await p.getByLabel('Heading text',{exact:true}).first().waitFor();
+    assert.equal(await p.getByLabel('Heading text',{exact:true}).first().inputValue(),newHeading);
+    const snap=await content.layoutRpc('read',{p_page:'home'});
+    assert.equal(snap.revision,1);
+    assert.equal(snap.layout.rows[0].columns[0].blocks.at(-1).css,'.fixture-report{color:rgb(12, 44, 66)}');
+  }
   const cookies=await context.cookies(local);
   const proofStorage=await p.evaluate(()=>({cookies:document.cookie,local:localStorage.length,box:JSON.parse(sessionStorage.getItem('agry.owner.reload.v1'))}));
   assert.equal(proofStorage.cookies,'');assert.equal(proofStorage.local,0);

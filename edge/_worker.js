@@ -14,7 +14,7 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "content-read":180, "content-save":6200, "content-prepare":240};
+const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -345,6 +345,23 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
       }
       if (session.phase!=='inbox') return denied(false);
+      if (op==='layout-read'||op==='layout-save'){
+        if(env.AGRY_OWNER_LAYOUT_ENABLE!=='1')return answer(404,{error:'not_found'});
+        const save=op==='layout-save';
+        if(!keys(input,'p_page',...(save?['p_expected_revision','p_layout']:[]))||
+          !Object.hasOwn(contentSections,input.p_page)||(save&&
+           (!Number.isInteger(input.p_expected_revision)||input.p_expected_revision<0||input.p_expected_revision>=2147483647||
+            !plain(input.p_layout)||input.p_layout.version!==1||!Array.isArray(input.p_layout.rows))))
+          return malformed();
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_layout_'+(save?'save':'read'),session.token,input,true);
+        if(!result.ok)return authFault(result.status)?denied():result.code==='22023'?malformed():unavailable();
+        if(save&&result.data?.status==='conflict')return answer(409,{error:'revision_conflict'});
+        const value=result.data;
+        if(value?.page!==input.p_page||!Number.isInteger(value.revision)||value.revision<0||
+           !plain(value.layout)||value.layout.version!==1||!Array.isArray(value.layout.rows))
+          return unavailable();
+        return answer(200,{data:{page:value.page,revision:value.revision,layout:value.layout}});
+      }
       if (op.startsWith('content-')){
         if(env.AGRY_OWNER_CONTENT_ENABLE!=='1')return answer(404,{error:'not_found'});
         const mode=op.slice('content-'.length);
@@ -401,6 +418,16 @@ return {async fetch(request,env){
   const path=url.pathname;
   const nav=['GET','HEAD'].includes(request.method);
   const redirect=(to)=>new Response(null,{status:303,headers:{...noCache,location:to}});
+  if(path==='/builder-preview.html'){
+    if(!nav||url.origin!==ownerOrigin||env.AGRY_OWNER_LAYOUT_ENABLE!=='1')return answer(404,{error:'not_found'});
+    const page=await env.ASSETS.fetch(request);
+    const headers=new Headers(page.headers);
+    for(const [name,value] of Object.entries(noCache))headers.set(name,value);
+    headers.set('x-frame-options','SAMEORIGIN');
+    headers.set('content-security-policy',"frame-ancestors 'self'; sandbox allow-scripts");
+    headers.set('permissions-policy','camera=(), microphone=(), geolocation=()');
+    return new Response(page.body,{status:page.status,headers});
+  }
   if (nav&&path==='/'&&url.origin===ownerOrigin) return redirect(publicSite);
   const dashboard=['/dashboard','/dashboard/','/dashboard/index.html'].includes(path);
   const login=['/login','/login/','/login/index.html','/admin.html','/admin','/admin/'].includes(path);
@@ -424,6 +451,8 @@ return {async fetch(request,env){
   headers.set('content-security-policy',
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"+mediaBlob+"; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
   if(site)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src https://mamukhwana.github.io');
+  else if(env.AGRY_OWNER_LAYOUT_ENABLE==='1')
+    headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src '+ownerOrigin+'/builder-preview.html');
   return new Response(page.body,{status:page.status,headers});
 }};
 }

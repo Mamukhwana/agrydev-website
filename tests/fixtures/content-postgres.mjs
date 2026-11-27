@@ -20,6 +20,7 @@ export async function contentDatabase({release=false}={}){
   './202611270001_agry_submissions.sql',
   '../../supabase/pending/202611270003_agry_owner_inbox.sql',
   '../../supabase/pending/202611270007_agry_owner_content.sql',
+  '../../supabase/pending/202611270009_agry_owner_layout.sql',
  ])await db.exec(await readFile(new URL(file,import.meta.url),'utf8'));
  await db.query('insert into auth.users values ($1,now(),null)',[ownerId]);
  await db.query('insert into auth.sessions values ($1,$2)',[sessionId,ownerId]);
@@ -54,5 +55,13 @@ export async function contentDatabase({release=false}={}){
    return (await pg.query(query,params)).rows[0].value;
   });
  }
- return {db,rpc,withRole};
+ function layoutRpc(mode,input,claims=fakeOwner,role='authenticated'){
+  return withRole(role,claims,async pg=>{
+   const {p_page,p_expected_revision,p_layout}=input;
+   const result=mode==='read'?await pg.query('select public.agry_owner_layout_read($1) as value',[p_page]):
+    await pg.query('select public.agry_owner_layout_save($1,$2,$3) as value',[p_page,p_expected_revision,p_layout]);
+   return result.rows[0].value;
+  });
+ }
+ return {db,rpc,layoutRpc,withRole};
 }
