@@ -14,7 +14,7 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
+const limits = {attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -196,7 +196,8 @@ function contentReply(value,page,section,release){
      value.hasLink!==expectedLink||value.hasBody!==expectedBody||
      typeof value.prepared!=='boolean'||typeof value.canPrepare!=='boolean')throw Error('Unexpected content response');
   return {page,section,revision:value.revision,hasBody:expectedBody,hasLink:expectedLink,
-    canPrepare:release&&value.canPrepare,prepared:value.prepared,content};
+    canPrepare:release&&value.canPrepare,prepared:value.prepared,content,
+    ...(value.publishedRevision===null||Number.isSafeInteger(value.publishedRevision)&&value.publishedRevision>=0?{publishedRevision:value.publishedRevision}:{})};
 }
 export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
   return async function handle(request,env) {
@@ -345,6 +346,52 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
       }
       if (session.phase!=='inbox') return denied(false);
+      if(op==='section-release'){
+        if(env.AGRY_OWNER_CMS_ENABLE!=='1')return answer(404,{error:'not_found'});
+        if(!keys(input,'p_page','p_section','p_expected_revision','p_action')||
+           !validContentTarget(input.p_page,input.p_section)||!['publish','reset'].includes(input.p_action)||
+           !Number.isInteger(input.p_expected_revision)||input.p_expected_revision<0||input.p_expected_revision>=2147483647)
+          return malformed();
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_section_release',session.token,input,true);
+        if(!result.ok)return authFault(result.status)?denied():result.code==='22023'?malformed():unavailable();
+        if(result.data?.status==='conflict')return answer(409,{error:'revision_conflict'});
+        const data=contentReply(result.data,input.p_page,input.p_section,false);
+        const publishedRevision=result.data.publishedRevision;
+        if(publishedRevision!==null&&(!Number.isSafeInteger(publishedRevision)||publishedRevision<0))return unavailable();
+        return answer(200,{data:{...data,publishedRevision}});
+      }
+      if(op.startsWith('cms-')){
+        if(env.AGRY_OWNER_CMS_ENABLE!=='1')return answer(404,{error:'not_found'});
+        const mode=op.slice(4);
+        const expected={
+         list:['p_kind'],read:['p_id'],create:['p_kind','p_slug','p_title'],
+         save:['p_id','p_expected_revision','p_title','p_excerpt','p_body'],
+         release:['p_id','p_expected_revision','p_action'],
+        }[mode];
+        if(!expected||!keys(input,...expected)||
+          (Object.hasOwn(input,'p_kind')&&!cmsKind(input.p_kind))||
+          (Object.hasOwn(input,'p_id')&&!isRef(input.p_id))||
+          (Object.hasOwn(input,'p_slug')&&!cmsSlug(input.p_slug))||
+          (Object.hasOwn(input,'p_title')&&(!boundedText(input.p_title,140)||!input.p_title.trim()))||
+          (Object.hasOwn(input,'p_excerpt')&&!boundedText(input.p_excerpt,360))||
+          (Object.hasOwn(input,'p_body')&&!boundedText(input.p_body,12000))||
+          (Object.hasOwn(input,'p_expected_revision')&&(!Number.isInteger(input.p_expected_revision)||
+             input.p_expected_revision<0||input.p_expected_revision>=2147483647))||
+          (Object.hasOwn(input,'p_action')&&!['publish','unpublish','restore'].includes(input.p_action)))
+          return malformed();
+        const result=await upstream('POST','/rest/v1/rpc/agry_owner_cms_'+mode,session.token,input,true);
+        if(!result.ok){
+          if(authFault(result.status))return denied();
+          if(result.code==='23505')return answer(409,{error:'slug_conflict'});
+          if(result.code==='22023')return malformed();
+          return unavailable();
+        }
+        if(result.data?.status==='conflict')return answer(409,{error:'revision_conflict'});
+        const value=result.data;
+        if(mode==='list'&&!Array.isArray(value))return unavailable();
+        if(mode!=='list'&&(!plain(value)||!Object.hasOwn(value,'id')))return unavailable();
+        return answer(200,{data:value});
+      }
       if (op==='layout-read'||op==='layout-save'){
         if(env.AGRY_OWNER_LAYOUT_ENABLE!=='1')return answer(404,{error:'not_found'});
         const save=op==='layout-save';
@@ -409,6 +456,47 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
   };
 }
 
+const cmsKind=kind=>kind==='page'||kind==='post';
+const cmsSlug=text=>typeof text==='string'&&text.length<=80&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(text);
+const boundedText=(value,len)=>typeof value==='string'&&Array.from(value).length<=len;
+async function publicCms(request,env,fetchProvider){
+ const uri=new URL(request.url);
+ const caller=request.headers.get('origin');
+ const allowed=new URL(publicSite).origin;
+ const output=(status,data)=>Response.json(data,{status,headers:{...noCache,
+  ...(caller===allowed?{'access-control-allow-origin':allowed}:{}),vary:'Origin'}});
+ if(env.AGRY_PUBLIC_CMS_ENABLE!=='1'||uri.origin!==ownerOrigin||request.method!=='GET'||
+   (caller&&caller!==allowed))return output(404,{error:'not_found'});
+ const kind=uri.searchParams.get('kind'),slug=uri.searchParams.get('slug');
+ const sections=kind==='sections';
+ if((!sections&&!cmsKind(kind))||(slug!==null&&(!cmsSlug(slug)||sections))||
+   uri.searchParams.size!==(slug===null?1:2))return output(400,{error:'invalid_request'});
+ const providerKey=env.AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY;
+ if(typeof providerKey!=='string'||!publishable.test(providerKey))return output(503,{error:'unavailable'});
+ try{
+  const r=await fetchProvider(project+'/rest/v1/rpc/'+(sections?'agry_public_sections_read':'agry_public_cms_read'),{
+    method:'POST',headers:{apikey:providerKey,'content-type':'application/json',accept:'application/json'},
+    body:JSON.stringify(sections?{}:{p_kind:kind,p_slug:slug}),redirect:'error',signal:AbortSignal.timeout(7000)
+  });
+  if(!r.ok)throw Error();
+  const rows=await r.json();
+  if(!Array.isArray(rows)||rows.length>(sections?8:slug?1:50))throw Error();
+  const data=rows.map(row=>{
+   if(!plain(row))throw Error();
+   if(sections){
+    if(!validContentTarget(row.page,row.section))throw Error();
+    const content=projectContentInput(row.content,row.page,row.section);
+    if(!content)throw Error();
+    return {page:row.page,section:row.section,content};
+   }
+   if(row.kind!==kind||!cmsSlug(row.slug)||(slug&&slug!==row.slug)||!boundedText(row.title,140)||
+     !boundedText(row.excerpt,360)||(slug&&!boundedText(row.body,12000))||
+     typeof row.publishedAt!=='string'||!Number.isFinite(Date.parse(row.publishedAt)))throw Error();
+   return {kind,slug:row.slug,title:row.title,excerpt:row.excerpt,publishedAt:row.publishedAt,...(slug?{body:row.body}:{})};
+  });
+  return output(200,{data});
+ }catch{return output(503,{error:'unavailable'});}
+}
 export function createOwnerWorker(options){
 const ownerApi=createOwnerGateway(options);
 return {async fetch(request,env){
@@ -416,6 +504,7 @@ return {async fetch(request,env){
   if (response) return response;
   const url=new URL(request.url);
   const path=url.pathname;
+  if(path==='/public-cms')return publicCms(request,env,options?.fetchProvider??fetch);
   const nav=['GET','HEAD'].includes(request.method);
   const redirect=(to)=>new Response(null,{status:303,headers:{...noCache,location:to}});
   if(path==='/builder-preview.html'){

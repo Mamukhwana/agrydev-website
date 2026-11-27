@@ -26,10 +26,10 @@ function validation(c,record) {
  return '';
 }
 
-export default function ContentEditor({client,onLock,allowPrepare=false}) {
- const [page,setPage]=useState('home'),[section,setSection]=useState('hero'),[retry,setRetry]=useState(0);
+export default function ContentEditor({client,onLock,allowPrepare=false,allowPublish=false,initialPage='home'}) {
+ const [page,setPage]=useState(()=>Object.hasOwn(pages,initialPage)?initialPage:'home'),[section,setSection]=useState('hero'),[retry,setRetry]=useState(0);
  const [record,setRecord]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(true);
- const [message,setMessage]=useState(''),[error,setError]=useState(''),[conflict,setConflict]=useState(false),[review,setReview]=useState(false);
+ const [message,setMessage]=useState(''),[error,setError]=useState(''),[conflict,setConflict]=useState(false),[review,setReview]=useState(false),[releaseAction,setReleaseAction]=useState(null);
  const lease=useRef(0),flight=useRef(false), lock=useRef(onLock);lock.current=onLock;
  const current=validResult(record,page,section);
  const dirty=current&&draft&&!same(draft,record.content);
@@ -37,7 +37,7 @@ export default function ContentEditor({client,onLock,allowPrepare=false}) {
  useEffect(()=>{
   const active=++lease.current;const controller=new AbortController();
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]);setRecord(null);setDraft(null);setConflict(false);
-  setBusy(true);setError('');setMessage('');setReview(false);
+  setBusy(true);setError('');setMessage('');setReview(false);setReleaseAction(null);
   command(client,'read',{p_page:page,p_section:section},{signal,allowPrepare}).then(result=>{
    if(lease.current!==active)return;
    if(result.auth){lock.current('Sign in again to edit content.');return;}
@@ -48,9 +48,9 @@ export default function ContentEditor({client,onLock,allowPrepare=false}) {
   return ()=>{controller.abort();lease.current++;flight.current=false;};
  },[client,allowPrepare,page,section,retry]);
 
- const change=(key,value)=>{setDraft(previous=>({...previous,[key]:value}));setMessage('');setReview(false);};
+ const change=(key,value)=>{setDraft(previous=>({...previous,[key]:value}));setMessage('');setReview(false);setReleaseAction(null);};
  const reload=()=>{setRetry(value=>value+1);};
- async function write(operation){
+ async function write(operation,action){
   if(!current||busy||flight.current||conflict)return;
   const problem=validation(draft,record);if(problem){setError(problem);return;}
   if(operation==='save'&&!dirty)return;
@@ -58,17 +58,20 @@ export default function ContentEditor({client,onLock,allowPrepare=false}) {
   const active=lease.current;flight.current=true;setBusy(true);setMessage('');setError('');
   try {
    const result=await command(client,operation,{p_page:page,p_section:section,
-     p_expected_revision:record.revision,...(operation==='save'?{p_content:draft}:{})},
+     p_expected_revision:record.revision,...(operation==='save'?{p_content:draft}:operation==='release'?{p_action:action}:{})},
      {signal:AbortSignal.timeout(10000),allowPrepare});
    if(lease.current!==active)return;
    if(result.auth){lock.current('Sign in again to edit content.');return;}
    if(result.conflict){setConflict(true);setError('Another session changed this section. Your local edits are still here.');return;}
    if(result.disabled){setReview(false);setError('Release preparation is disabled. The public site is unchanged.');return;}
    if(!validResult(result.data,page,section)||
+      (operation==='release'&&result.data.revision!==record.revision+1)||
       (operation==='prepare'&&(!result.data.prepared||result.data.revision!==record.revision))||
       (operation==='save'&&(result.data.revision!==record.revision+1||!same(draft,result.data.content))))throw Error('Unexpected receipt');
-   setRecord(result.data);setDraft(result.data.content);setReview(false);
-   setMessage(operation==='save'?'Draft saved. The public site is unchanged.':'Release version prepared. The public site is unchanged.');
+   setRecord(result.data);setDraft(result.data.content);setReview(false);setReleaseAction(null);
+   setMessage(operation==='save'?'Draft saved. The public site is unchanged.':operation==='release'?
+     (action==='publish'?'Section published. Open the website to verify.':'The website now uses its original copy for this section.'):
+     'Release version prepared. The public site is unchanged.');
   } catch {if(lease.current===active){setConflict(true);setError('Could not confirm this change. Keep your edits and reload before retrying.');}}
   finally {if(lease.current===active){flight.current=false;setBusy(false);}}
  }
@@ -116,7 +119,19 @@ export default function ContentEditor({client,onLock,allowPrepare=false}) {
     </div>
     <section className="content-release" aria-labelledby="release-title">
      <h3 id="release-title">Publish workflow</h3>
-     {record.prepared?<p>This saved revision is prepared for review. It is not live.</p>:!record.canPrepare?
+     {allowPublish?<><p>{Number.isInteger(record.publishedRevision)?'Live revision '+record.publishedRevision+'.':'The website is using the original copy.'} Only this saved section is affected.</p>
+      {releaseAction?
+       <div className="content-actions">
+        <button type="button" className="secondary" onClick={()=>setReleaseAction(null)}>Cancel</button>
+        <button type="button" className="primary" disabled={dirty||busy||conflict}
+         onClick={()=>void write('release',releaseAction)}>{releaseAction==='publish'?'Confirm publish section':'Confirm restore original copy'}</button>
+       </div>:
+       <div className="content-actions">
+        <button type="button" className="primary" disabled={busy||dirty||conflict||record.revision<1} onClick={()=>setReleaseAction('publish')}>Publish saved section</button>
+        {Number.isInteger(record.publishedRevision)&&<button type="button" className="secondary" disabled={busy||dirty||conflict} onClick={()=>setReleaseAction('reset')}>Restore original copy</button>}
+        <a className="secondary" href={'/site/?page='+page}>View page on website</a>
+       </div>}
+     </>:record.prepared?<p>This saved revision is prepared for review. It is not live.</p>:!record.canPrepare?
       <p>Release preparation is not enabled. The public site still uses its current GitHub Pages release.</p>:
       <><p>Prepare a saved revision for review. This never publishes the public website.</p>
        {!review?<button className="secondary" type="button" disabled={busy||dirty||conflict||record.revision<1} onClick={()=>setReview(true)}>Review for publication</button>:

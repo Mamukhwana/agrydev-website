@@ -9,6 +9,7 @@ import './style.css';
 import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
 import ContentEditor from './ContentEditor.jsx';
 import PageEditing from './PageEditing.jsx';
+import {siteLocation,isEditionPage,isCmsSlug} from './current-page.mjs';
 
 const url='https://qjfjbfwuvwyholifdaon.supabase.co';
 const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
@@ -25,14 +26,16 @@ function ownerRequest(op,input={},options={}){
 }
 const rpcCalls={agry_owner_inbox_page:'page',agry_owner_inbox_detail:'detail',agry_owner_overview_metrics:'metrics',agry_owner_content_read:'content-read',
   agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare',
-  agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save'};
+  agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save',agry_owner_section_release:'section-release',
+  agry_owner_cms_list:'cms-list',agry_owner_cms_read:'cms-read',agry_owner_cms_create:'cms-create',
+  agry_owner_cms_save:'cms-save',agry_owner_cms_release:'cms-release'};
 const directRoute=next=>{
   if(sdkAttach&&window.location.pathname!==next){
-    window.history.replaceState(null,'',next);
+    window.history.replaceState(null,'',next==='/login/'?next:next+window.location.search);
     return false; // Preserve the confirmed SDK session in this tab.
   }
   if(cookieSession&&window.location.pathname!==next){
-    window.location.replace(next);
+    window.location.replace(next==='/login/'?next:next+window.location.search);
     return true;
   }
   return false;
@@ -138,10 +141,31 @@ function InboxView({onLock,client}){
  </>;
 }
 function OwnerSite({onSignOut}){
+ const iframe=useRef(null);
+ const [current,setCurrent]=useState(null);
+ const requested=new URLSearchParams(window.location.search);
+ const selection=siteLocation({kind:requested.get('kind')||'section',page:requested.get('page')||'home',slug:requested.get('slug')});
+ const viewing=selection??{kind:'section',page:'home'};
+ const publicUrl=new URL(publicSite);
+ if(viewing.kind==='section')publicUrl.hash='/'+viewing.page;
+ else publicUrl.searchParams.set(viewing.kind,viewing.slug);
+ useEffect(()=>{
+  function receive(e){
+   const data=e.data;
+   if(e.source!==iframe.current?.contentWindow||e.origin!==new URL(publicSite).origin||
+      data?.type!=='agrydev.site-location.v1')return;
+   setCurrent(siteLocation(data.location));
+  }
+  window.addEventListener('message',receive);
+  return ()=>window.removeEventListener('message',receive);
+ },[]);
+ const destination=new URLSearchParams();
+ if(current?.kind==='section')destination.set('edit',current.page);
+ else if(current){destination.set('edit_kind',current.kind);destination.set('edit_slug',current.slug);}
  return <div className="owner-site-shell">
    <nav className="owner-site-bar" aria-label="Admin toolbar">
      <strong>AGRYDEV <span>· Admin</span></strong>
-     <div><a href="/dashboard/">Dashboard</a><button type="button" onClick={onSignOut}>Sign out</button></div>
+     <div><a href="/dashboard/">Dashboard</a>{current&&<a href={'/dashboard/?'+destination}>Edit this page</a>}<button type="button" onClick={onSignOut}>Sign out</button></div>
    </nav>
    <iframe title="AGRYDEV public website" src={publicSite} referrerPolicy="no-referrer"
      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"/>
@@ -150,7 +174,11 @@ function OwnerSite({onSignOut}){
 }
 function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
  const siteHref=edgeEnabled?'/site/':publicSite;
- const [page,setPage]=useState('overview');
+ const params=new URLSearchParams(location.search);
+ const requested=params.get('edit');
+ const initialEdit=isEditionPage(requested)?requested:'home';
+ const editCms=['page','post'].includes(params.get('edit_kind'))&&isCmsSlug(params.get('edit_slug'));
+ const [page,setPage]=useState(()=>isEditionPage(requested)||editCms?'pages':'overview');
  const heading=useRef(null);
  const current=nav.find(x=>x.key===page)??nav[0];
  const switchTo=next=>{
@@ -181,8 +209,9 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
        :page==='pages'&&import.meta.env.VITE_AGRY_OWNER_CONTENT_ENABLE==='1'?
         (import.meta.env.VITE_AGRY_OWNER_LAYOUT_ENABLE==='1'?
-          <PageEditing client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>:
-          <ContentEditor client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>)
+          <PageEditing initialPage={initialEdit} initialCms={editCms?{kind:params.get('edit_kind'),slug:params.get('edit_slug')}:null}
+           client={client} onLock={onLock} allowPublish={import.meta.env.VITE_AGRY_OWNER_CMS_ENABLE==='1'} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>:
+          <ContentEditor initialPage={initialEdit} client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>)
        :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>

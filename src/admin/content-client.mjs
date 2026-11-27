@@ -1,5 +1,5 @@
 const operations={
- read:'agry_owner_content_read',save:'agry_owner_content_save',prepare:'agry_owner_content_prepare',
+ read:'agry_owner_content_read',save:'agry_owner_content_save',prepare:'agry_owner_content_prepare',release:'agry_owner_section_release',
 };
 export async function contentCommand(client,op,input,{signal,allowPrepare=false}={}){
  if(!client||!Object.hasOwn(operations,op))throw Error('Content connection unavailable');
@@ -16,8 +16,8 @@ export async function contentCommand(client,op,input,{signal,allowPrepare=false}
  }
  if(data?.status==='conflict')return {conflict:true};
  if(!data||typeof data!=='object'||Array.isArray(data))return {data:null};
- const {page,section,revision,hasBody,hasLink,prepared,content}=data;
- return {data:{page,section,revision,hasBody,hasLink,prepared,
+ const {page,section,revision,hasBody,hasLink,prepared,content,publishedRevision}=data;
+ return {data:{page,section,revision,hasBody,hasLink,prepared,publishedRevision,
   canPrepare:allowPrepare&&data.canPrepare===true,
   content:content&&Object.fromEntries(
    ['eyebrow','heading','body','linkLabel','linkPath'].map(field=>[field,content[field]])),

@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import PublicCms from './PublicCms.jsx';
+import {announceEdition,cmsRequest,cmsRoute,sectionLookup} from './agry-public-cms.mjs';
+import {adminWebsite} from './admin/current-page.mjs';
+import './public-cms.css';
 import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
 import wideField from './assets/clarens-landscape-1200.webp';
 import fieldWalk from './assets/farmer-in-field-1200.webp';
@@ -538,6 +542,27 @@ function RouteLink({page, onNavigate, active, children, className='', ...props})
 export default function App() {
   // Active Top-Level Page View ('home' | 'camps' | 'summit' | 'corporate')
   const [activePage, setActivePage] = useState(fromHash);
+  const [dynamicRoute]=useState(()=>import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search):null);
+  const [published,setPublished]=useState({});
+  const setCmsTitle=React.useCallback(title=>{document.title='AGRYDEV | '+title;},[]);
+  const override=(section,key,fallback)=>published[activePage+':'+section]?.[key]??fallback;
+  useEffect(()=>{
+    if(import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE!=='1'||dynamicRoute)return;
+    const ctrl=new AbortController();
+    cmsRequest('sections',null,{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(4500)])})
+      .then(rows=>{if(!ctrl.signal.aborted)setPublished(sectionLookup(rows));}).catch(()=>{});
+    return ()=>ctrl.abort();
+  },[dynamicRoute]);
+  useEffect(()=>{
+    const locationIdentity=dynamicRoute?.slug?dynamicRoute:dynamicRoute?null:{kind:'section',page:activePage};
+    announceEdition(locationIdentity);
+    const identify=e=>{
+      if(e.source===window.parent&&e.origin===adminWebsite&&e.data?.type==='agrydev.site-location.request.v1')
+        announceEdition(locationIdentity);
+    };
+    window.addEventListener('message',identify);
+    return ()=>window.removeEventListener('message',identify);
+  },[activePage,dynamicRoute]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const noticeRef = useRef(null);
   const navBarRef = useRef(null);
@@ -610,6 +635,10 @@ export default function App() {
   }, [clubModalOpen, partnerModalOpen]);
   const navigateToPage = (pageId) => {
     if (!Object.hasOwn(pageNames,pageId)) return;
+    if(dynamicRoute){
+      const url=new URL('./',window.location.href);url.hash='/'+pageId;
+      window.location.assign(url);return;
+    }
     setActivePage(pageId);
     setMobileMenuOpen(false);
     if (window.location.hash !== '#/'+pageId) window.location.hash = '/'+pageId;
@@ -791,7 +820,8 @@ export default function App() {
       {/* ===================================================================== */}
       {/* VIEW 1: HOME & ECOSYSTEM (FULL BRIGHT LANDING PAGE EXPERIENCE)        */}
       {/* ===================================================================== */}
-      {activePage === 'home' && (
+      {dynamicRoute&&<PublicCms route={dynamicRoute} onTitle={setCmsTitle}/>}
+      {!dynamicRoute && activePage === 'home' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-home">
           <section className="mc-home-hero">
             <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-16 lg:pb-20">
@@ -800,7 +830,7 @@ export default function App() {
                 <div className="mc-hero-copy lg:col-span-7 space-y-6">
                   <div className="inline-flex flex-wrap items-center gap-2 px-4 py-2 rounded-full bg-[#0F3D2E] text-white text-xs font-extrabold tracking-wider uppercase shadow-sm">
                     <Sparkles className="w-3.5 h-3.5 text-[#7CE35B]" />
-                    <span>AGRI YOUTH CULTURE DEVELOPMENT • 2027 COHORT OPEN</span>
+                    <span>{override('hero','eyebrow','AGRI YOUTH CULTURE DEVELOPMENT • 2027 COHORT OPEN')}</span>
                     <span className="px-2 py-0.5 rounded-full bg-[#C86D44] text-white text-[10px]">
                       CLOSING: 6 JAN 2027
                     </span>
@@ -810,16 +840,15 @@ export default function App() {
                     style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                     className="text-4xl sm:text-5xl lg:text-[58px] font-extrabold tracking-tight text-[#0F3D2E] leading-[1.06]"
                   >
-                    Cultivating the Future of{' '}
+                    {override('hero','heading',<>Cultivating the Future of{' '}
                     <span className="relative inline-block">
                       <span className="relative z-10">Agribusiness.</span>
-                      <span className="absolute bottom-1.5 left-0 right-0 h-3.5 bg-[#7CE35B]/65 -z-0 rounded-sm" />
-                    </span>
+                      <span className="absolute bottom-1.5 left-0 right-0 h-3.5 bg-[#7CE35B]/65 -z-0 rounded-sm"/>
+                    </span></>)}
                   </h1>
 
                   <p className="text-lg sm:text-xl text-[#1E242B]/85 leading-relaxed max-w-2xl font-normal">
-                    Empowering the next generation of youth, urban, and small-scale farmers to build
-                    scalable, tech-enabled, and commercially viable agricultural enterprises.
+{override('hero','body','Empowering the next generation of youth, urban, and small-scale farmers to build scalable, tech-enabled, and commercially viable agricultural enterprises.')}
                   </p>
 
                   {/* Dual High-Energy CTAs */}
@@ -834,11 +863,11 @@ export default function App() {
                     </button>
 
                     <RouteLink
-                      page={'camps'} onNavigate={navigateToPage}
+                      page={override('hero','linkPath','camps')} onNavigate={navigateToPage}
                       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                       className="studio-secondary-action px-7 py-4 rounded-2xl bg-[#0F3D2E] text-white font-bold text-base shadow-md hover:brightness-110 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      Explore 2027 Camps &amp; Summit
+                      {override('hero','linkLabel','Explore 2027 Camps & Summit')}
                       <ArrowRight className="w-4 h-4" />
                     </RouteLink>
                   </div>
@@ -884,18 +913,17 @@ export default function App() {
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#C86D44]">
-                    <Zap className="w-3.5 h-3.5" /> Flagship Youth Initiatives
+                    <Zap className="w-3.5 h-3.5" /> {override('programmes','eyebrow','Flagship Youth Initiatives')}
                   </span>
                   <h2
                     style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                     className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-1"
                   >
-                    Experience Agrydev Live in 2027
+                    {override('programmes','heading','Experience Agrydev Live in 2027')}
                   </h2>
                 </div>
                 <p className="text-sm text-[#1E242B]/75 max-w-md">
-                  Step into our hands-on field bootcamps or connect directly with Sandton buyers and
-                  investors at our annual flagship summit.
+{override('programmes','body','Step into our hands-on field bootcamps or connect directly with Sandton buyers and investors at our annual flagship summit.')}
                 </p>
               </div>
 
@@ -1070,7 +1098,7 @@ export default function App() {
       {/* ===================================================================== */}
       {/* VIEW 2: YOUTH AGRI-CULTURE CAMPS (DEDICATED INTERACTIVE PAGE)         */}
       {/* ===================================================================== */}
-      {activePage === 'camps' && (
+      {!dynamicRoute && activePage === 'camps' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-camps">
           {/* Bright Camp Hero */}
           <section className="mc-inner-hero mc-camps-hero bg-gradient-to-br from-[#EAF9E4] via-[#FFFFFF] to-[#FDF4EE] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
@@ -1079,18 +1107,16 @@ export default function App() {
                 <div className="lg:col-span-7 space-y-5">
                   <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0F3D2E] text-[#7CE35B] text-xs font-extrabold uppercase tracking-wider">
                     <Tent className="w-3.5 h-3.5" />
-                    <span>2027 Cohort Registrations Open • Closing: 6 January 2027</span>
+                    <span>{override('hero','eyebrow','2027 Cohort Registrations Open • Closing: 6 January 2027')}</span>
                   </div>
                   <h1 tabIndex={-1}
                     style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                     className="text-4xl sm:text-5xl font-extrabold text-[#0F3D2E] tracking-tight leading-tight"
                   >
-                    Youth Agri-Culture <span className="text-[#C86D44]">Camps</span>
+                     {override('hero','heading',<>Youth Agri-Culture <span className="text-[#C86D44]">Camps</span></>)}
                   </h1>
                   <p className="text-lg text-[#1E242B]/85 leading-relaxed max-w-2xl">
-                    High-energy, hands-on multi-day bootcamps designed for young South Africans
-                    (18–35) ready to master modern hydroponic cultivation, agritech sensors &amp;
-                    drones, agro-processing food labs, and bankable business modeling.
+{override('hero','body','High-energy, hands-on multi-day bootcamps designed for young South Africans (18–35) ready to master modern hydroponic cultivation, agritech sensors & drones, agro-processing food labs, and bankable business modeling.')}
                   </p>
                   <div className="pt-2 flex flex-wrap gap-3.5">
                     <button
@@ -1167,13 +1193,13 @@ export default function App() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="max-w-2xl mb-10">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#C86D44]">
-                  Choose Your Bootcamp Focus
+                  {override('tracks','eyebrow','Choose Your Bootcamp Focus')}
                 </span>
                 <h2
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                   className="text-3xl font-extrabold text-[#0F3D2E] mt-2"
                 >
-                  Interactive Youth Camp Track Explorer
+                  {override('tracks','heading','Interactive Youth Camp Track Explorer')}
                 </h2>
               </div>
 
@@ -1312,7 +1338,7 @@ export default function App() {
       {/* ===================================================================== */}
       {/* VIEW 3: AGRIC YOUTH CULTURE DEVELOPMENT SUMMIT (DEDICATED PAGE)       */}
       {/* ===================================================================== */}
-      {activePage === 'summit' && (
+      {!dynamicRoute && activePage === 'summit' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-summit">
           {/* Summit Hero */}
           <section className="mc-inner-hero mc-summit-hero bg-gradient-to-br from-[#FFFFFF] via-[#F7F9F8] to-[#FCEEE7] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
@@ -1321,19 +1347,16 @@ export default function App() {
               <div className="max-w-3xl space-y-5">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#C86D44] text-white text-xs font-extrabold uppercase tracking-wider">
                   <Mic2 className="w-3.5 h-3.5" />
-                  <span>Flagship Annual Gathering • Sandton, Johannesburg</span>
+                  <span>{override('hero','eyebrow','Flagship Annual Gathering • Sandton, Johannesburg')}</span>
                 </div>
                 <h1 tabIndex={-1}
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                   className="text-4xl sm:text-5xl font-extrabold text-[#0F3D2E] tracking-tight leading-tight"
                 >
-                  Agric Youth Culture Development{' '}
-                  <span className="text-[#C86D44]">Summit</span>
+{override('hero','heading',<>Agric Youth Culture Development{' '}<span className="text-[#C86D44]">Summit</span></>)}
                 </h1>
                 <p className="text-lg text-[#1E242B]/85 leading-relaxed">
-                  Bridging Sandton capital and grassroots agricultural innovation. A high-impact
-                  full-day summit uniting young agri-founders, corporate ESD directors, DFIs,
-                  agritech pioneers, and retail fresh-produce buyers under one roof.
+{override('hero','body','Bridging Sandton capital and grassroots agricultural innovation. A high-impact full-day summit uniting young agri-founders, corporate ESD directors, DFIs, agritech pioneers, and retail fresh-produce buyers under one roof.')}
                 </p>
                 <div className="pt-2 flex flex-wrap gap-3.5">
                   <button
@@ -1364,13 +1387,13 @@ export default function App() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="mb-10">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#C86D44]">
-                  Full-Day Program Architecture
+                  {override('agenda','eyebrow','Full-Day Program Architecture')}
                 </span>
                 <h2
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                   className="text-3xl font-extrabold text-[#0F3D2E] mt-2"
                 >
-                  Summit Agenda &amp; Deal-Making Tracks
+                  {override('agenda','heading','Summit Agenda & Deal-Making Tracks')}
                 </h2>
               </div>
 
@@ -1483,7 +1506,7 @@ export default function App() {
       {/* ===================================================================== */}
       {/* VIEW 4: CORPORATE & ESD PARTNERSHIPS (DEDICATED INSTITUTIONAL PAGE)   */}
       {/* ===================================================================== */}
-      {activePage === 'corporate' && (
+      {!dynamicRoute && activePage === 'corporate' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-corporate">
           <section className="mc-inner-hero mc-corporate-hero bg-[#0F3D2E] text-white py-16 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1491,20 +1514,16 @@ export default function App() {
               <div className="max-w-3xl space-y-5">
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-[#7CE35B] text-xs font-extrabold uppercase tracking-wider">
                   <Building2 className="w-3.5 h-3.5" />
-                  West Tower, Nelson Mandela Square, Sandton
+                  {override('hero','eyebrow','West Tower, Nelson Mandela Square, Sandton')}
                 </span>
                 <h1 tabIndex={-1}
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                   className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight"
                 >
-                  Corporate ESD, DFI &amp; Institutional{' '}
-                  <span className="text-[#7CE35B]">Partnerships</span>
+{override('hero','heading',<>Corporate ESD, DFI &amp; Institutional{' '}<span className="text-[#7CE35B]">Partnerships</span></>)}
                 </h1>
                 <p className="text-lg text-[#D4E3DC] leading-relaxed">
-                  Agrydev serves as an agile, audit-ready implementation partner for South African
-                  corporates, Development Finance Institutions (DFIs), and government agencies
-                  committed to measurable youth employment, food security, and supply-chain
-                  transformation.
+{override('hero','body','Agrydev serves as an agile, audit-ready implementation partner for South African corporates, Development Finance Institutions (DFIs), and government agencies committed to measurable youth employment, food security, and supply-chain transformation.')}
                 </p>
                 <div className="pt-2">
                   <button
@@ -1524,10 +1543,10 @@ export default function App() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
                 {
-                  title: 'Enterprise & Supplier Development (ESD)',
-                  model: 'ESD Cohort Sponsorship',
+                  title: override('enterprise','heading','Enterprise & Supplier Development (ESD)'),
+                  model: override('enterprise','eyebrow','ESD Cohort Sponsorship'),
                   icon: Building2,
-                  desc: 'Turnkey incubation cohorts that develop compliant, black-owned and youth-led agricultural suppliers ready to plug directly into corporate procurement value chains.',
+                  desc: override('enterprise','body','Turnkey incubation cohorts that develop compliant, black-owned and youth-led agricultural suppliers ready to plug directly into corporate procurement value chains.'),
                   deliverables: [
                     'Full B-BBEE ESD reporting metrics & quarterly impact audits',
                     'CIPC, SARS, and food-safety compliance readiness',
@@ -1616,7 +1635,7 @@ export default function App() {
       {/* ===================================================================== */}
       {/* CORPORATE FOOTER                                                      */}
       {/* ===================================================================== */}
-      {activePage === 'photo-credits' && (
+      {!dynamicRoute && activePage === 'photo-credits' && (
         <main id="main-content" tabIndex={-1} className="fieldframe-attribution flex-1">
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-labelledby="fieldframe-attribution-title">
             <h1 id="fieldframe-attribution-title" tabIndex={-1}>Image attribution</h1>
@@ -1708,6 +1727,7 @@ export default function App() {
                     Farmers Club Application Portal
                   </button>
                 </li>
+                {import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'&&<><li><a href="?blog=1" className="hover:text-[#7CE35B] transition-colors">AGRYDEV Journal</a></li><li><a href="?pages=1" className="hover:text-[#7CE35B] transition-colors">More from AGRYDEV</a></li></>}
               </ul>
             </div>
 

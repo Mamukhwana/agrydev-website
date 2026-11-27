@@ -13,6 +13,7 @@ const provider='https://qjfjbfwuvwyholifdaon.supabase.co';
 const workerOff=process.env.AGRY_ATTACH_WORKER_OFF==='1';
 const contentMode=process.env.AGRY_QA_CONTENT==='1';
 const layoutMode=contentMode&&process.env.AGRY_QA_LAYOUT==='1';
+const cmsMode=contentMode&&process.env.AGRY_QA_CMS==='1';
 const host=contentMode?'127.0.0.1':new URL(origin).hostname;
 const browserOrigin='https://'+host;
 const responses={'.html':'text/html','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2'};
@@ -31,7 +32,16 @@ try {
   const der=openssl(['pkey','-pubin','-outform','DER'],pub);
   const spki=createHash('sha256').update(der).digest('base64');
   if(contentMode)content=await (await import('./fixtures/content-postgres.mjs')).contentDatabase({release:true});
-  const f=fixture({contentRpc:content?.rpc,layoutRpc:content?.layoutRpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
+  if(cmsMode){
+    for(const name of ['202611270010_agry_cms.sql','202611270011_agry_live_sections.sql'])
+      await content.db.exec(await readFile(new URL('../supabase/pending/'+name,import.meta.url),'utf8'));
+  }
+  const cmsArgs={list:['p_kind'],read:['p_id'],create:['p_kind','p_slug','p_title'],save:['p_id','p_expected_revision','p_title','p_excerpt','p_body'],release:['p_id','p_expected_revision','p_action']};
+  const cmsRpc=cmsMode?(op,body,claims)=>content.withRole('authenticated',claims,async db=>{
+    const args=cmsArgs[op].map(k=>body[k]);
+    return (await db.query('select public.agry_owner_cms_'+op+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as value',args)).rows[0].value;
+  }):null;
+  const f=fixture({contentRpc:content?.rpc,layoutRpc:content?.layoutRpc,cmsRpc}),denied=[],external=[],attachedBodies=[],sdkCalls=[],contentEdgeCalls=[];
   let port;
   server=createServer({key:await readFile(join(tmp,'key.pem')),cert:await readFile(join(tmp,'cert.pem'))},
     async (req,res)=>{
@@ -53,7 +63,7 @@ try {
         const r=await f.worker.fetch(new Request(origin+req.url,{
           method:req.method,headers,...(n?{body:Buffer.concat(chunks)}:{}),
         }),{...environment,AGRY_OWNER_SESSION_MODE:'sdk-attach',
-          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',AGRY_OWNER_LAYOUT_ENABLE:layoutMode?'1':'0',ASSETS:{fetch:async req=>{
+          AGRY_OWNER_SESSION_ENABLE:workerOff?'0':'1',AGRY_OWNER_CONTENT_ENABLE:contentMode?'1':'0',AGRY_OWNER_LAYOUT_ENABLE:layoutMode?'1':'0',AGRY_OWNER_CMS_ENABLE:cmsMode?'1':'0',ASSETS:{fetch:async req=>{
           const url=new URL(req.url);
           const p=resolve(build,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
           if(!p.startsWith(build+sep))return new Response(null,{status:400});
@@ -94,7 +104,7 @@ try {
         ...(route.request().postData()?{body:route.request().postData()}:{}),redirect:'error'});
       return route.fulfill({status:reply.status,headers:{...Object.fromEntries(reply.headers),...cors},body:await reply.text()});
     }
-    if(u.href==='https://mamukhwana.github.io/agrydev-website/')
+    if(u.origin==='https://mamukhwana.github.io'&&u.pathname==='/agrydev-website/')
       return route.fulfill({contentType:'text/html',body:'<h1>Public AGRYDEV fixture</h1>'});
     external.push(u.origin);return route.abort();
   });
@@ -210,6 +220,32 @@ try {
     const snap=await content.layoutRpc('read',{p_page:'home'});
     assert.equal(snap.revision,1);
     assert.equal(snap.layout.rows[0].columns[0].blocks.at(-1).css,'.fixture-report{color:rgb(12, 44, 66)}');
+  }
+  if(cmsMode){
+   const goCms=async()=>{
+    await p.getByRole('button',{name:'Pages & notice'}).click();
+    await p.getByRole('button',{name:'Pages and blog'}).click();
+   };
+   await goCms();
+   await p.getByRole('button',{name:'Blog posts',exact:true}).click();
+   await p.getByRole('button',{name:'New post',exact:true}).click();
+   await p.getByLabel('Title',{exact:true}).fill('Synthetic AGRYDEV post');
+   await p.getByLabel('Slug',{exact:true}).fill('synthetic-agrydev-post');
+   await p.getByRole('button',{name:'Create draft',exact:true}).click();
+   try{await p.getByRole('heading',{name:'Edit post',exact:true}).waitFor({timeout:3800});}
+   catch(e){console.log('Synthetic CMS state:',(await p.locator('.cms').innerText()).slice(0,2500),f.calls.slice(-10).map(c=>c.p));throw e;}
+   await p.getByLabel('Markdown body',{exact:true}).fill('# A heading\n\nOnly synthetic test content.');
+   await p.getByRole('button',{name:'Save draft',exact:true}).click();
+   await p.getByText('Draft saved. The public version was not changed.',{exact:true}).waitFor();
+   const publicRecord=()=>content.withRole('anon',{},async db=>
+    (await db.query("select public.agry_public_cms_read('post','synthetic-agrydev-post') as value")).rows[0].value);
+   assert.deepEqual(await publicRecord(),[]);
+   await p.getByRole('button',{name:'Publish',exact:true}).click();
+   await p.getByRole('dialog').getByRole('button',{name:'Publish saved revision'}).click();
+   await p.getByRole('link',{name:'Open the published version'}).waitFor();
+   assert.equal((await publicRecord())[0].body,'# A heading\n\nOnly synthetic test content.');
+   await p.reload();
+   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   }
   const cookies=await context.cookies(local);
   const proofStorage=await p.evaluate(()=>({cookies:document.cookie,local:localStorage.length,box:JSON.parse(sessionStorage.getItem('agry.owner.reload.v1'))}));
