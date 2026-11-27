@@ -28,6 +28,7 @@ jobs:
           VITE_AGRY_SUBMISSIONS_URL: ${{ vars.AGRY_SUBMISSIONS_URL }}
           VITE_AGRY_TURNSTILE_SITE_KEY: ${{ vars.AGRY_TURNSTILE_SITE_KEY }}
           VITE_AGRY_PUBLIC_CMS_ENABLE: '1'
+          VITE_AGRY_PUBLIC_ASSEMBLY_ENABLE: '1'
           VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY: ${{ vars.AGRY_PUBLIC_CMS_PUBLISHABLE_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

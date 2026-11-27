@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import PublicCms from './PublicCms.jsx';
-import {announceEdition,cmsRequest,cmsRoute,sectionLookup} from './agry-public-cms.mjs';
+import PageAssembly from './PageAssembly.jsx';
+import {sectionOrder,normalizeAssembly} from './page-assembly.mjs';
+import {announceEdition,cmsRequest,cmsRoute,sectionLookup,publishedAssembly} from './agry-public-cms.mjs';
 import {adminWebsite} from './admin/current-page.mjs';
 import './public-cms.css';
 import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
@@ -539,21 +541,32 @@ function RouteLink({page, onNavigate, active, children, className='', ...props})
     onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented){e.preventDefault();onNavigate(page);}}}>{children}</a>;
 }
 
-export default function App() {
+export default function App({editor=null}={}) {
   // Active Top-Level Page View ('home' | 'camps' | 'summit' | 'corporate')
-  const [activePage, setActivePage] = useState(fromHash);
+  const [routePage, setActivePage] = useState(fromHash);
+  const activePage=editor?.page??routePage;
   const [dynamicRoute]=useState(()=>import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search):null);
   const [published,setPublished]=useState({});
   const setCmsTitle=React.useCallback(title=>{document.title='AGRYDEV | '+title;},[]);
-  const override=(section,key,fallback)=>published[activePage+':'+section]?.[key]??fallback;
+  const [assembly,setAssembly]=useState(null);
+  const override=(section,key,fallback)=>editor?.copy?.[section]?.[key]??published[activePage+':'+section]?.[key]??fallback;
   useEffect(()=>{
-    if(import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE!=='1'||dynamicRoute)return;
+    if(editor||dynamicRoute||!Object.hasOwn(sectionOrder,activePage)||import.meta.env.VITE_AGRY_PUBLIC_ASSEMBLY_ENABLE!=='1')return;
+    const ctrl=new AbortController();
+    publishedAssembly(activePage,{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(4500)])})
+      .then(rows=>{if(!ctrl.signal.aborted)setAssembly({page:activePage,rows:normalizeAssembly(activePage,rows)});}).catch(()=>{});
+    return ()=>ctrl.abort();
+  },[Boolean(editor),activePage,dynamicRoute]);
+  const assemblyRows=editor?.rows??(assembly?.page===activePage?assembly.rows:null);
+  useEffect(()=>{
+    if(editor||import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE!=='1'||dynamicRoute)return;
     const ctrl=new AbortController();
     cmsRequest('sections',null,{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(4500)])})
       .then(rows=>{if(!ctrl.signal.aborted)setPublished(sectionLookup(rows));}).catch(()=>{});
     return ()=>ctrl.abort();
   },[dynamicRoute]);
   useEffect(()=>{
+    if(editor)return;
     const locationIdentity=dynamicRoute?.slug?dynamicRoute:dynamicRoute?null:{kind:'section',page:activePage};
     announceEdition(locationIdentity);
     const identify=e=>{
@@ -562,7 +575,7 @@ export default function App() {
     };
     window.addEventListener('message',identify);
     return ()=>window.removeEventListener('message',identify);
-  },[activePage,dynamicRoute]);
+  },[activePage,dynamicRoute,Boolean(editor)]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const noticeRef = useRef(null);
   const navBarRef = useRef(null);
@@ -634,7 +647,7 @@ export default function App() {
     return () => {document.removeEventListener('keydown',trap);document.body.style.overflow=bodyOverflow;previous?.focus({preventScroll:true});};
   }, [clubModalOpen, partnerModalOpen]);
   const navigateToPage = (pageId) => {
-    if (!Object.hasOwn(pageNames,pageId)) return;
+    if (editor||!Object.hasOwn(pageNames,pageId)) return;
     if(dynamicRoute){
       const url=new URL('./',window.location.href);url.hash='/'+pageId;
       window.location.assign(url);return;
@@ -646,6 +659,7 @@ export default function App() {
   };
 
   const openApplicationModal = ({ category, programTrack } = {}) => {
+    if(editor)return;
     setInquiry(programTrack || category || 'Farmers Club and Agri Youth Culture Development');
     setPartnerModalOpen(false);
     setClubModalOpen(true);
@@ -653,6 +667,7 @@ export default function App() {
   };
 
   const openPartnershipModal = (type = null) => {
+    if(editor)return;
     setInquiry(type || 'Corporate & ESD partnership');
     setClubModalOpen(false);
     setPartnerModalOpen(true);
@@ -823,7 +838,8 @@ export default function App() {
       {dynamicRoute&&<PublicCms route={dynamicRoute} onTitle={setCmsTitle}/>}
       {!dynamicRoute && activePage === 'home' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-home">
-          <section className="mc-home-hero">
+          <PageAssembly page={activePage} rows={assemblyRows} editor={editor}>
+          <section data-site-section="hero" className="mc-home-hero">
             <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-16 lg:pb-20">
               <div className="mc-hero-grid grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                 {/* Left Column */}
@@ -908,7 +924,7 @@ export default function App() {
           </section>
 
           {/* FEATURED SPOTLIGHT BANNER: 2027 CAMPS & DEVELOPMENT SUMMIT */}
-          <section className="mc-programmes py-14 bg-white border-b border-[#0F3D2E]/10">
+          <section data-site-section="programmes" className="mc-programmes py-14 bg-white border-b border-[#0F3D2E]/10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                 <div>
@@ -1026,10 +1042,10 @@ export default function App() {
           </section>
 
           {/* 2. INTERACTIVE TARGET MARKET SELECTOR ('WHO WE SERVE') */}
-          <CropLinesAudience {...{activeSegment, setActiveSegmentId, openApplicationModal}}/>
+          <CropLinesAudience data-site-section="audience" {...{activeSegment, setActiveSegmentId, openApplicationModal}}/>
 
           {/* 3. INTERACTIVE 5-PILLAR GROWTH ECOSYSTEM EXPLORER */}
-          <section id="growth-ecosystem" className="mc-ecosystem py-20 bg-white border-t border-[#0F3D2E]/10">
+          <section data-site-section="ecosystem" id="growth-ecosystem" className="mc-ecosystem py-20 bg-white border-t border-[#0F3D2E]/10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
                 <div className="max-w-2xl">
@@ -1055,7 +1071,7 @@ export default function App() {
           </section>
 
           {/* 6. CORPORATE & ESD PARTNERSHIP CALLOUT STRIP */}
-          <section className="mc-partner-band py-16 bg-[#0F3D2E] text-white">
+          <section data-site-section="partnerships" className="mc-partner-band py-16 bg-[#0F3D2E] text-white">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
               <Photo src={partnerPhoto} alt="A farmer walking across a South African field"/>
               <div className="max-w-2xl space-y-3">
@@ -1092,6 +1108,7 @@ export default function App() {
               </div>
             </div>
           </section>
+                  </PageAssembly>
         </main>
       )}
 
@@ -1100,8 +1117,9 @@ export default function App() {
       {/* ===================================================================== */}
       {!dynamicRoute && activePage === 'camps' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-camps">
+          <PageAssembly page={activePage} rows={assemblyRows} editor={editor}>
           {/* Bright Camp Hero */}
-          <section className="mc-inner-hero mc-camps-hero bg-gradient-to-br from-[#EAF9E4] via-[#FFFFFF] to-[#FDF4EE] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
+          <section data-site-section="hero" className="mc-inner-hero mc-camps-hero bg-gradient-to-br from-[#EAF9E4] via-[#FFFFFF] to-[#FDF4EE] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                 <div className="lg:col-span-7 space-y-5">
@@ -1189,7 +1207,7 @@ export default function App() {
           </section>
 
           {/* Interactive Camp Track Selector */}
-          <section className="py-16 lg:py-20 bg-[#F7F9F8]">
+          <section data-site-section="tracks" className="py-16 lg:py-20 bg-[#F7F9F8]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="max-w-2xl mb-10">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#C86D44]">
@@ -1332,6 +1350,7 @@ export default function App() {
               </div>
             </div>
           </section>
+                  </PageAssembly>
         </main>
       )}
 
@@ -1340,8 +1359,9 @@ export default function App() {
       {/* ===================================================================== */}
       {!dynamicRoute && activePage === 'summit' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-summit">
+          <PageAssembly page={activePage} rows={assemblyRows} editor={editor}>
           {/* Summit Hero */}
-          <section className="mc-inner-hero mc-summit-hero bg-gradient-to-br from-[#FFFFFF] via-[#F7F9F8] to-[#FCEEE7] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
+          <section data-site-section="hero" className="mc-inner-hero mc-summit-hero bg-gradient-to-br from-[#FFFFFF] via-[#F7F9F8] to-[#FCEEE7] border-b border-[#0F3D2E]/10 py-14 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <Photo src={marketCrates} alt="Agricultural fields near Clarens in the Free State" eager/>
               <div className="max-w-3xl space-y-5">
@@ -1383,7 +1403,7 @@ export default function App() {
           </section>
 
           {/* Summit Agenda & Keynote Tracks */}
-          <section className="py-16 bg-white border-b border-[#0F3D2E]/10">
+          <section data-site-section="agenda" className="py-16 bg-white border-b border-[#0F3D2E]/10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="mb-10">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#C86D44]">
@@ -1429,7 +1449,7 @@ export default function App() {
           </section>
 
           {/* Summit Delegate Pass Selector */}
-          <section className="py-16 lg:py-20 bg-[#F7F9F8]">
+          <section data-site-section="passes" className="py-16 lg:py-20 bg-[#F7F9F8]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="text-center max-w-2xl mx-auto mb-12">
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#0F3D2E]">
@@ -1500,6 +1520,7 @@ export default function App() {
               </div>
             </div>
           </section>
+                  </PageAssembly>
         </main>
       )}
 
@@ -1508,7 +1529,8 @@ export default function App() {
       {/* ===================================================================== */}
       {!dynamicRoute && activePage === 'corporate' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-corporate">
-          <section className="mc-inner-hero mc-corporate-hero bg-[#0F3D2E] text-white py-16 lg:py-20">
+          <PageAssembly page={activePage} rows={assemblyRows} editor={editor}>
+          <section data-site-section="hero" className="mc-inner-hero mc-corporate-hero bg-[#0F3D2E] text-white py-16 lg:py-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <Photo src={harvestPhoto} alt="Fresh produce arranged at Oranjezicht City Farm" eager/>
               <div className="max-w-3xl space-y-5">
@@ -1539,7 +1561,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="py-16 lg:py-20 bg-[#F7F9F8]">
+          <section data-site-section="services" className="py-16 lg:py-20 bg-[#F7F9F8]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
                 {
@@ -1629,6 +1651,7 @@ export default function App() {
               })}
             </div>
           </section>
+                  </PageAssembly>
         </main>
       )}
 
@@ -1650,7 +1673,7 @@ export default function App() {
           </section>
         </main>
       )}
-      <ContactSection/>
+      {!editor&&<ContactSection/>}
       <footer className="bg-[#0F3D2E] text-white border-t border-white/10 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
