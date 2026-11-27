@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
 import wideField from './assets/clarens-landscape-1200.webp';
 import fieldWalk from './assets/farmer-in-field-1200.webp';
@@ -539,6 +539,25 @@ export default function App() {
   // Active Top-Level Page View ('home' | 'camps' | 'summit' | 'corporate')
   const [activePage, setActivePage] = useState(fromHash);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const noticeRef = useRef(null);
+  const navBarRef = useRef(null);
+  useLayoutEffect(() => {
+    const notice = noticeRef.current;
+    const nav = navBarRef.current;
+    if (!notice || !nav) return;
+    const sync = () => {
+      const navRow = nav.firstElementChild;
+      const n = Math.ceil(notice.getBoundingClientRect().height);
+      const h = Math.ceil(navRow?.getBoundingClientRect().height ?? nav.getBoundingClientRect().height);
+      notice.parentElement.style.setProperty('--agry-notice-height', n + 'px');
+      notice.parentElement.style.setProperty('--agry-header-height', (n + h) + 'px');
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(notice);
+    if (nav.firstElementChild) observer.observe(nav.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
 
   // Interactive Section States
   const [activeSegmentId, setActiveSegmentId] = useState('youth');
@@ -629,7 +648,7 @@ export default function App() {
     >
       <a href="#main-content" className="mc-skip" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>Skip to content</a>
       {/* TOP ANNOUNCEMENT RIBBON (2027 COHORT URGENCY) */}
-      <div className="bg-[#0F3D2E] text-white text-xs py-2 px-4 border-b border-white/10">
+      <div ref={noticeRef} className="agry-top-notice bg-[#0F3D2E] text-white text-xs py-2 px-4 border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-[#7CE35B] animate-pulse" />
@@ -655,7 +674,7 @@ export default function App() {
       </div>
 
       {/* STICKY MAIN NAVIGATION BAR */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#0F3D2E]/10 shadow-xs">
+      <header ref={navBarRef} className="agry-site-nav sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#0F3D2E]/10 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           {/* Left: Agrydev Custom Monogram & Wordmark */}
           <RouteLink
@@ -847,7 +866,6 @@ export default function App() {
               <div className="mc-intake-spread">
                 <figure className="intake-photo">
                   <img src={fieldWalk} alt="A farmer seen from behind walking across a South African field" loading="lazy" decoding="async"/>
-                  <figcaption>A farmer walking across a South African field</figcaption>
                 </figure>
                 <HeroAgritechIllustration
                     onOpenCamp={() => navigateToPage('camps')}

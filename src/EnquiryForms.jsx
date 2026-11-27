@@ -1,5 +1,5 @@
 import React,{useEffect,useId,useRef,useState} from 'react';
-import {ArrowRight,MapPin} from 'lucide-react';
+import {ArrowRight} from 'lucide-react';
 
 const api = import.meta.env.VITE_AGRY_SUBMISSIONS_URL || '';
 const turnstileKey = import.meta.env.VITE_AGRY_TURNSTILE_SITE_KEY || '';
@@ -145,7 +145,6 @@ export function EnquiryForm({kind, context=''}) {
 }
 
 export function ContactSection(){
- const [mapOpen,setMapOpen]=useState(false);
  return <section className="agry-site-contact" id="contact" aria-labelledby="agry-site-contact-title">
    <div className="agry-site-contact-wrap">
     <div className="agry-site-contact-copy">
@@ -155,11 +154,7 @@ export function ContactSection(){
       <EnquiryForm kind="contact"/>
     </div>
     <div className="agry-map" aria-label="Map and directions">
-      {mapOpen ? <iframe title="Google Maps: Nelson Mandela Square, Sandton" src={mapEmbed} loading="lazy" referrerPolicy="no-referrer" allowFullScreen/> :
-      <div className="agry-map-prompt">
-        <MapPin aria-hidden="true"/><strong>Nelson Mandela Square</strong><p>Sandton, Johannesburg</p>
-        <button type="button" onClick={()=>setMapOpen(true)}>Load Google Map</button>
-      </div>}
+      <iframe title="Google Maps: Nelson Mandela Square, Sandton" src={mapEmbed} loading="lazy" referrerPolicy="no-referrer" allowFullScreen/>
       <a href={mapLink} target="_blank" rel="noopener noreferrer">Open in Google Maps <ArrowRight aria-hidden="true"/></a>
     </div>
    </div>
