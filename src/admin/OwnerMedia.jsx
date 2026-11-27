@@ -1,6 +1,31 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Archive,Image as Photo,Trash2,UploadCloud,RotateCcw,ArrowDown,Eye,Pencil,X,FileImage} from 'lucide-react';
 import './owner-media.css';
+import fieldLandscape from '../assets/clarens-landscape-1200.webp';
+import farmFields from '../assets/clarens-farms-1200.webp';
+import farmer from '../assets/farmer-in-field-1200.webp';
+import produce from '../assets/organic-produce-1200.webp';
+import greenhouse from '../assets/sa-greenhouse.webp';
+const websiteImages=[
+ ['Clarens landscape','Farm country near Clarens in the Free State, South Africa',fieldLandscape],
+ ['Clarens agricultural fields','Agricultural fields near Clarens in the Free State',farmFields],
+ ['Farmer walking in a field','A farmer walking across a South African field',farmer],
+ ['Fresh produce','Fresh produce arranged at Oranjezicht City Farm',produce],
+ ['Cape Town greenhouse','Plants inside a greenhouse in Cape Town',greenhouse],
+];
+function WebsiteImages({onBack}){
+ return <section className="owner-media" aria-label="Website images">
+  <article className="card desk-card"><header className="card-head"><div><h2>Website images</h2><p>Browse photos already used on the AGRYDEV website.</p></div><span className="connection-tag">Read-only</span></header>
+  <div className="media-surface">
+   <p className="media-note">These images are part of the website design. They are separate from your private uploads and can’t be deleted from here.</p>
+   <div className="media-views"><button type="button" className="secondary" onClick={onBack}>Back to private library</button></div>
+   <div className="media-grid">{websiteImages.map(([title,alt,src])=><article className="media-tile" key={src}>
+     <div className="media-visual"><img src={src} alt={alt} loading="lazy" decoding="async"/></div>
+     <div className="media-info"><h3>{title}</h3></div>
+   </article>)}</div>
+  </div></article>
+ </section>;
+}
 import {privateOwnerMedia} from './media-direct.mjs';
 const accepted=['image/jpeg','image/png','image/webp'];
 const limit=1572864; // Portable cap for the no-R2 launch path.
@@ -67,6 +92,7 @@ function AssetForm({data,onChange,prefix,disabled}){
  </div>;
 }
 export function OwnerMedia({onLock,getAccessToken,directClient}){
+ const [website,setWebsite]=useState(false);
  const [archived,setArchived]=useState(false),[rows,setRows]=useState([]),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),
  [failure,setFailure]=useState(''),[message,setMessage]=useState(''),[queue,setQueue]=useState([]),[drag,setDrag]=useState(false),[edition,setEdition]=useState(null),[thumb,setThumb]=useState(null);
  const calls=useRef(new Set()),lock=useRef(onLock),mounted=useRef(true),chooser=useRef(null),dialog=useRef(null),returnFocus=useRef(null),loadedMore=useRef(false),loadId=useRef(0);
@@ -170,12 +196,14 @@ export function OwnerMedia({onLock,getAccessToken,directClient}){
   }catch(err){if(mounted.current&&err.name!=='AbortError')setEdition(p=>p?{...p,error:err.message}:p);}
   finally{if(mounted.current)setBusy(false);}
  };
+ if(website)return <WebsiteImages onBack={()=>setWebsite(false)}/>;
  return <section className="owner-media" aria-label="Private media library">
   <article className="card desk-card"><header className="card-head"><div><h2>Media library</h2><p>Upload images for review, maintain image details, and restore items from Trash.</p></div><span className="connection-tag">Private • not published</span></header>
   <div className="media-surface">
    <p className="media-note">Uploads stay here until a separate publishing workflow approves them. They never replace or remove photos on the public site.</p>
    <div className="media-views" role="group" aria-label="Media views">
     <IconButton Icon={Photo} className="secondary" aria-pressed={!archived} onClick={()=>{setArchived(false);setMessage('')}} disabled={busy}>Library</IconButton>
+    <IconButton Icon={Eye} className="secondary" aria-pressed={false} onClick={()=>setWebsite(true)} disabled={busy||queue.length>0}>Website images</IconButton>
     <IconButton Icon={Archive} className="secondary" aria-pressed={archived} onClick={()=>{setArchived(true);setMessage('')}} disabled={busy}>Trash</IconButton>
    </div>
    {!archived&&<><div className={'media-drop'+(drag?' dropping':'')} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);stage(e.dataTransfer.files);}}>
