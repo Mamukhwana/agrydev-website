@@ -60,6 +60,39 @@ function Field({name,label,type='text',options,required=false,initial='',autoCom
  </div>;
 }
 
+function EmailEnquiryDraft({kind,context,mail,mailTo}){
+ const [draft,setDraft]=useState(null);
+ const box=useRef(null);
+ useEffect(()=>{if(draft)box.current?.focus();},[draft]);
+ const prepare=e=>{
+  e.preventDefault();
+  const form=new FormData(e.currentTarget);
+  const fields=[['Name','name'],['Organisation','organisation'],['Programme','track'],['Enquiry','message']];
+  const body=fields.map(([label,key])=>[label,(form.get(key)||'').toString().trim()])
+    .filter(([,value])=>value).map(([label,value])=>label+': '+value).join('\n\n');
+  const url=mailTo+'&body='+encodeURIComponent(body);
+  setDraft({body,url:url.length<=1900?url:mailTo,copyNeeded:url.length>1900});
+ };
+ const pretrack=tracks.includes(context)?context:context.includes('Farmers Club')?tracks[1]:tracks[0];
+ return <form className="agry-enquiry-form" onSubmit={prepare} onChange={()=>setDraft(null)}>
+  <p className="agry-form-note">Online submissions aren’t active yet. Fill this in to prepare an email to AGRYDEV. This website does not save or send these details.</p>
+  <div className="agry-fields">
+   <Field name="name" label="Full name" autoComplete="name" maxLength={90} required/>
+   {kind==='registration'&&<Field name="track" label="Programme" options={tracks} required initial={pretrack}/>}
+   {kind==='partnership'&&<Field name="organisation" label="Organisation" autoComplete="organization" maxLength={100} required/>}
+   <Field name="message" label={kind==='registration'?'What would you like us to know? (optional)':'How can we help?'} type="textarea" maxLength={480} required={kind==='contact'} wide/>
+  </div>
+  <p className="agry-form-note">Don’t include ID numbers, bank details or information about anyone else.</p>
+  <div className="agry-form-actions"><button type="submit" className="agry-contact-action">Prepare email draft <ArrowRight aria-hidden="true"/></button><a href={mailTo}>Email {mail} directly</a></div>
+  {draft&&<div className="agry-enquiry-fallback" tabIndex={-1} ref={box}>
+   <strong>Email draft ready. Nothing has been sent.</strong>
+   <p>{draft.copyNeeded?'Copy the text below into your email app, then send it when ready.':'Open it in your email app, review it, then send it when ready.'}</p>
+   <a className="agry-contact-action" href={draft.url}>Open email draft <ArrowRight aria-hidden="true"/></a>
+   <label className="agry-field">Text to copy<textarea readOnly rows={4} value={draft.body}/></label>
+  </div>}
+ </form>;
+}
+
 export function EnquiryForm({kind, context=''}) {
  const [token,setToken]=useState(''), [attempt,setAttempt]=useState(0), [phase,setPhase]=useState('idle');
  const [error,setError]=useState(''), [receipt,setReceipt]=useState('');
@@ -68,10 +101,7 @@ export function EnquiryForm({kind, context=''}) {
  useEffect(()=>{if(receipt)outcome.current?.focus();},[receipt]);
  const mail=contactMail[kind];
  const mailTo='mailto:'+mail+'?subject='+encodeURIComponent('Enquiry: '+(context||titles[kind]));
- if(!enabled) return <div className="agry-enquiry-fallback">
-   <p>Online submissions aren’t active yet. You can still email AGRYDEV about {context||'your enquiry'}.</p>
-   <a className="agry-contact-action" href={mailTo}>Email {mail} <ArrowRight aria-hidden="true"/></a>
- </div>;
+ if(!enabled) return <EmailEnquiryDraft key={kind+':'+context} {...{kind,context,mail,mailTo}}/>;
  if(receipt) return <div role="status" tabIndex={-1} ref={outcome} className="agry-enquiry-fallback">
    <strong>Submission received</strong><p>Your reference is {receipt}. Save it for your records. No automatic confirmation email will be sent.</p>
  </div>;
