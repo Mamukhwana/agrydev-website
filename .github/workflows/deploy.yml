@@ -24,6 +24,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_AGRY_SUBMISSIONS_URL: ${{ vars.AGRY_SUBMISSIONS_URL }}
+          VITE_AGRY_TURNSTILE_SITE_KEY: ${{ vars.AGRY_TURNSTILE_SITE_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

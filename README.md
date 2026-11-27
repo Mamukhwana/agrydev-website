@@ -22,3 +22,9 @@ GitHub Actions builds and deploys `dist` to GitHub Pages on pushes to `main`. Th
 GitHub Pages serves a static site. Application and partnership actions open an accessible contact dialog with the appropriate existing AGRYDEV email link. They do not collect personal information, submit an application, reserve a pass, or generate a receipt. The site’s programme copy, dates, statistics, and contact details are carried over as supplied.
 
 Photo credits and licence links are available above the public footer. The South African photos are illustrative and do not imply an affiliation. The assets are WebP derivatives shown in layout crops. Font and icon licences are in `public/licenses/`.
+
+## Submission activation
+
+The form component supports contact, Farmers Club/programme registration, and corporate partnership enquiries. The GitHub Pages build only enables form inputs when both repository variables `AGRY_SUBMISSIONS_URL` (HTTPS endpoint) and `AGRY_TURNSTILE_SITE_KEY` (public widget key) are configured and a deployment is triggered. Until then, buttons show the existing direct email contact and no personal data is collected on the site.
+
+Do not set these variables on the live build until the owner has approved the form privacy notice and the deployment has passed a labelled synthetic submission, duplicate-retry check, database access check and a confirmed test to an approved monitored mailbox. Keep CAPTCHA secrets, admin access and mail credentials exclusively on the server. A green UI check or reference in a local test is not proof of production delivery.

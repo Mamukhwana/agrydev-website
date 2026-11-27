@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
 import wideField from './assets/clarens-landscape-1200.webp';
 import fieldWalk from './assets/farmer-in-field-1200.webp';
 import landscapePhoto from './assets/clarens-farms-1200.webp';
@@ -10,6 +11,7 @@ const partnerPhoto = fieldWalk;
 import {
   ArrowRight as LucideArrowRight,
   CheckCircle2,
+  Check,
   Sprout,
   Tractor,
   Building2,
@@ -148,26 +150,6 @@ function HeroAgritechIllustration({ onOpenCamp, onOpenClub }) {
   </article>;
 }
 
-function CropLinesImprint() {
-  const jump = id => event => {
-    if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const target=document.getElementById(id);
-    if(!target) return;
-    event.preventDefault();
-    target.scrollIntoView({block:'start'});
-    target.setAttribute('tabindex','-1');
-    target.focus({preventScroll:true});
-  };
-  return <div className="crop-imprint">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 crop-imprint-inner">
-      <span>HQ: West Tower, Nelson Mandela Square, Sandton</span>
-      <nav aria-label="Explore the homepage">
-        <a href="#growth-ecosystem" onClick={jump('growth-ecosystem')}>5-Pillar Growth Ecosystem <ArrowRight/></a>
-        <a href="#grower-pathways" onClick={jump('grower-pathways')}>Youth, Small-Scale &amp; Urban Farmers <ArrowRight/></a>
-      </nav>
-    </div>
-  </div>;
-}
 function CropLinesAudience({activeSegment, setActiveSegmentId, openApplicationModal}) {
   return <section className="mc-audiences crop-audiences" id="grower-pathways" aria-labelledby="crop-audiences-title">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -535,7 +517,7 @@ const SUMMIT_PASSES = [
   }
 ];
 
-const pageNames = { home:'Home & Ecosystem', camps:'Youth Agri-Culture Camps', summit:'Agric Youth Culture Development Summit', corporate:'Corporate & ESD' };
+const pageNames = { home:'Home & Ecosystem', camps:'Youth Agri-Culture Camps', summit:'Agric Youth Culture Development Summit', corporate:'Corporate & ESD', 'photo-credits':'Image Attribution' };
 function fromHash() {
   const id = window.location.hash.slice(2);
   return Object.hasOwn(pageNames,id) ? id : 'home';
@@ -745,7 +727,7 @@ export default function App() {
 
         {/* Mobile / Tablet Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="xl:hidden bg-white border-b border-[#0F3D2E]/15 px-4 pt-3 pb-6 space-y-4 shadow-xl">
+          <div className="fieldframe-mobile-menu xl:hidden bg-white border-b border-[#0F3D2E]/15 px-4 pt-3 pb-6 space-y-4 shadow-xl">
             <div className="flex flex-col space-y-1.5">
               {NAV_TABS.map((tab) => {
                 const isActive = activePage === tab.id;
@@ -875,7 +857,7 @@ export default function App() {
             </div>
 
             {/* Bright Sandton-to-Soil Trust Strip */}
-            <CropLinesImprint/>
+            <div className="fieldframe-home-divider" aria-hidden="true" />
           </section>
 
           {/* FEATURED SPOTLIGHT BANNER: 2027 CAMPS & DEVELOPMENT SUMMIT */}
@@ -1295,7 +1277,7 @@ export default function App() {
                             key={idx}
                             className="flex items-start gap-2.5 text-sm font-medium text-[#1E242B]"
                           >
-                            <CheckCircle2 className="w-4 h-4 text-[#0F3D2E] fill-[#7CE35B] mt-0.5 shrink-0" />
+                            <Check className="fieldframe-check" aria-hidden="true" strokeWidth={2.35} />
                             <span>{item}</span>
                           </li>
                         ))}
@@ -1448,7 +1430,7 @@ export default function App() {
                       <ul className="space-y-3 my-5">
                         {pass.perks.map((perk, pIdx) => (
                           <li key={pIdx} className="flex items-start gap-2.5 text-sm text-[#1E242B]/85">
-                            <CheckCircle2 className="w-4 h-4 text-[#0F3D2E] fill-[#7CE35B] mt-0.5 shrink-0" />
+                            <Check className="fieldframe-check" aria-hidden="true" strokeWidth={2.35} />
                             <span>{perk}</span>
                           </li>
                         ))}
@@ -1590,7 +1572,7 @@ export default function App() {
                       <ul className="space-y-2.5 mb-6">
                         {item.deliverables.map((del, dIdx) => (
                           <li key={dIdx} className="flex items-start gap-2.5 text-sm text-[#1E242B]">
-                            <CheckCircle2 className="w-4 h-4 text-[#0F3D2E] fill-[#7CE35B] mt-0.5 shrink-0" />
+                            <Check className="fieldframe-check" aria-hidden="true" strokeWidth={2.35} />
                             <span>{del}</span>
                           </li>
                         ))}
@@ -1616,11 +1598,22 @@ export default function App() {
       {/* ===================================================================== */}
       {/* CORPORATE FOOTER                                                      */}
       {/* ===================================================================== */}
-      <details className="mc-credits">
-        <summary>Photo credits</summary>
-        <p>Illustrative photographs taken in South Africa. The people and places shown are not represented as affiliated with AGRYDEV. Images are resized and shown in layout crops.</p>
-        <ul>{photoCredits.map(({title,source,Artist,LicenseShortName,LicenseUrl}) => <li key={source}><a href={source} target="_blank" rel="noopener noreferrer">{title}</a><span> · {Artist} · </span><a href={LicenseUrl} target="_blank" rel="noopener noreferrer">{LicenseShortName}</a></li>)}</ul>
-      </details>
+      {activePage === 'photo-credits' && (
+        <main id="main-content" tabIndex={-1} className="fieldframe-attribution flex-1">
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-labelledby="fieldframe-attribution-title">
+            <h1 id="fieldframe-attribution-title" tabIndex={-1}>Image attribution</h1>
+            <p>Illustrative photographs taken in South Africa. The people and places shown are not represented as affiliated with AGRYDEV. Images are resized and shown in layout crops.</p>
+            <ul>{photoCredits.map(({title,source,Artist,LicenseShortName,LicenseUrl}) => (
+              <li key={source}>
+                <a href={source}>{title}</a>
+                <p>{Artist} · <a href={LicenseUrl}>{LicenseShortName}</a></p>
+              </li>
+            ))}</ul>
+            <RouteLink page="home" onNavigate={navigateToPage} className="fieldframe-attribution-back">Back to home <ArrowRight /></RouteLink>
+          </section>
+        </main>
+      )}
+      <ContactSection/>
       <footer className="bg-[#0F3D2E] text-white border-t border-white/10 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
@@ -1762,7 +1755,10 @@ export default function App() {
               © {new Date().getFullYear()} Agrydev. All rights reserved. Cultivating the Future of
               Agribusiness.
             </p>
-            <p>West Tower, 2nd Floor, Nelson Mandela Square, Sandton</p>
+            <div className="fieldframe-footer-utilities">
+              <p>West Tower, 2nd Floor, Nelson Mandela Square, Sandton</p>
+              <RouteLink page="photo-credits" onNavigate={navigateToPage} active={activePage === 'photo-credits'}>Image attribution</RouteLink>
+            </div>
           </div>
         </div>
       </footer>
@@ -1774,9 +1770,8 @@ export default function App() {
         <div role="dialog" aria-modal="true" aria-labelledby="agry-contact-title" className="mc-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
           <div className="agry-contact-panel">
             <button type="button" className="agry-contact-close" aria-label="Close" onClick={() => { setClubModalOpen(false); setPartnerModalOpen(false); }}><X aria-hidden="true"/></button>
-            <h2 id="agry-contact-title">{clubModalOpen ? 'Farmers Club & programme enquiries' : 'Corporate & ESD enquiries'}</h2>
-            <p>Online submission isn’t available. Email AGRYDEV to ask about {inquiry.toLowerCase()} and how to proceed.</p>
-            <a className="agry-contact-action" href={`mailto:${clubModalOpen ? 'club' : 'partners'}@agrydev.co.za?subject=${encodeURIComponent('Enquiry: '+inquiry)}`}>{clubModalOpen ? 'Email the Farmers Club' : 'Email the partnerships team'} <ArrowRight aria-hidden="true"/></a>
+            <h2 id="agry-contact-title">{clubModalOpen ? 'Farmers Club & programme registration' : 'Corporate & ESD partnership enquiry'}</h2>
+            <EnquiryForm key={inquiry} kind={clubModalOpen ? 'registration' : 'partnership'} context={inquiry}/>
           </div>
         </div>
       )}
