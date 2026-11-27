@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {markdownSegments} from './admin/cms/cms-model.mjs';
+import {markdownSegments} from './cms-markdown.mjs';
 import {cmsRequest} from './agry-public-cms.mjs';
 
 function SafeBody({body}){
