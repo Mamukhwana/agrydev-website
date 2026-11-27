@@ -39,6 +39,15 @@
 .mc-root.ce-fieldframe > header .fieldframe-mobile-menu:has(.studio-route:hover) .studio-route[aria-current="page"]:not(:hover) {
   border-color:transparent;
 }
+/* Decorative dividers belong to the desktop navigation, not the links. */
+.agry-site-nav .agry-nav-separator {
+  color: #577264;
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+}
 .mc-root.ce-fieldframe > header .fieldframe-mobile-menu .studio-route > span:first-child {min-width:0}
 .mc-root.ce-fieldframe .fieldframe-home-divider {
   width:calc(100% - 2 * clamp(16px,4.35vw,64px));

@@ -730,11 +730,12 @@ export default function App({editor=null}={}) {
 
           {/* Center: Interactive Multi-Page View Tabs */}
           <nav aria-label="Main navigation" className="hidden xl:flex items-center gap-1.5 bg-[#F7F9F8] p-1.5 rounded-2xl border border-[#0F3D2E]/10">
-            {NAV_TABS.map((tab) => {
+            {NAV_TABS.map((tab, index) => {
               const isActive = activePage === tab.id;
               return (
-                <RouteLink
-                  key={tab.id}
+                <React.Fragment key={tab.id}>
+                  {index > 0 && <span aria-hidden="true" className="agry-nav-separator">|</span>}
+                  <RouteLink
                   page={tab.id} onNavigate={navigateToPage} active={isActive}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                     isActive
@@ -754,7 +755,8 @@ export default function App({editor=null}={}) {
                       {tab.badge}
                     </span>
                   )}
-                </RouteLink>
+                  </RouteLink>
+                </React.Fragment>
               );
             })}
           </nav>
