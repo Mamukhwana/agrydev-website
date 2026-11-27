@@ -1,0 +1,27 @@
+import {test,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {privateOwnerMedia} from '../src/admin/media-direct.mjs';
+import {databaseRpc,db} from './media-review/browser-media-db.mjs';
+after(()=>db.close());
+const origin='https://owner.example.invalid';
+const sub='eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const jwt=(aal,exp)=>['header',Buffer.from(JSON.stringify({aal,exp,sub})).toString('base64url'),'signature'].join('.');
+const token=jwt('aal2',Math.floor(Date.now()/1000)+500);
+const signal=new AbortController().signal;
+const asset=await readFile(new URL('./fixtures/synthetic.png',import.meta.url));
+let count=0;
+const client={rpc:(name,args)=>({abortSignal:async()=>{count++;const r=await databaseRpc(name,args);return {status:r.status,data:r.data,error:r.ok?null:{code:r.code}};}})};
+const run=(op,data,t=token)=>privateOwnerMedia({op,data,signal,client,getAccessToken:async()=>t,origin});
+test('direct private lane verifies list, upload, preview and rejects expired or AAL1 token',async()=>{
+ assert.equal((await run('media-list',{archived:false,at:null,id:null},jwt('aal1',Math.floor(Date.now()/1000)+500))).status,401);
+ assert.equal((await run('media-list',{archived:false,at:null,id:null},jwt('aal2',Math.floor(Date.now()/1000)-1))).status,401);
+ assert.equal(count,0);
+ const l=await run('media-list',{archived:false,at:null,id:null});
+ assert.equal(l.status,200);assert.deepEqual((await l.json()).data,[]);
+ const f=new FormData();f.set('file',new Blob([asset],{type:'image/png'}),'fixture.png');
+ f.set('alt','Fictitious field test');f.set('credit','Generated fixture');f.set('rights','owned');
+ const uploaded=await run('media-upload',f);assert.equal(uploaded.status,200);
+ const id=(await uploaded.json()).data.id;
+ const previous=await run('media-preview',{id});assert.equal(previous.status,200);assert.equal(previous.headers.get('content-type'),'image/png');
+});

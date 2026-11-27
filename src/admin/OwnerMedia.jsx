@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Archive,Image as Photo,Trash2,UploadCloud,RotateCcw,ArrowDown,Eye,Pencil,X,FileImage} from 'lucide-react';
 import './owner-media.css';
+import {privateOwnerMedia} from './media-direct.mjs';
 const accepted=['image/jpeg','image/png','image/webp'];
 const limit=1572864; // Portable cap for the no-R2 launch path.
 const rightOptions=[['review','Needs rights review'],['owned','Owned or commissioned'],['licensed','Permission or licence recorded']];
@@ -32,7 +33,7 @@ function AssetForm({data,onChange,prefix,disabled}){
   <label htmlFor={prefix+'-rights'}>Rights status<select id={prefix+'-rights'} value={data.rights} onChange={e=>onChange('rights',e.target.value)} disabled={disabled}>{rightOptions.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  </div>;
 }
-export function OwnerMedia({onLock,getAccessToken}){
+export function OwnerMedia({onLock,getAccessToken,directClient}){
  const [archived,setArchived]=useState(false),[rows,setRows]=useState([]),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),
  [failure,setFailure]=useState(''),[message,setMessage]=useState(''),[queue,setQueue]=useState([]),[drag,setDrag]=useState(false),[edition,setEdition]=useState(null),[thumb,setThumb]=useState(null);
  const calls=useRef(new Set()),lock=useRef(onLock),mounted=useRef(true),chooser=useRef(null),dialog=useRef(null),returnFocus=useRef(null),loadedMore=useRef(false),loadId=useRef(0);
@@ -41,8 +42,8 @@ export function OwnerMedia({onLock,getAccessToken}){
   const controller=new AbortController();calls.current.add(controller);
   if(externalSignal)externalSignal.addEventListener('abort',()=>controller.abort(),{once:true});
   try{
-   let r=await req(op,data,controller.signal);
-   if(r.status===401&&getAccessToken&&!controller.signal.aborted){
+   let r=directClient?await privateOwnerMedia({op,data,signal:controller.signal,client:directClient,getAccessToken,origin:location.origin}):await req(op,data,controller.signal);
+   if(!directClient&&r.status===401&&getAccessToken&&!controller.signal.aborted){
     const preflight=await r.json().catch(()=>null);
     if(preflight?.error==='owner_cookie_missing'){
      const token=await getAccessToken();
@@ -58,7 +59,7 @@ export function OwnerMedia({onLock,getAccessToken}){
    if(!p||!Object.hasOwn(p,'data'))throw new Error('Unexpected media response.');
    return p;
   }finally{calls.current.delete(controller);}
- },[getAccessToken]);
+ },[getAccessToken,directClient]);
  const read=useCallback(async(target,after=null)=>{
   if(loadedMore.current&&after)return;
   loadedMore.current=Boolean(after);const seq=++loadId.current;

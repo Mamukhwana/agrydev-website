@@ -167,7 +167,7 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
        :page==='pages'&&import.meta.env.VITE_AGRY_OWNER_CONTENT_ENABLE==='1'?
         <ContentEditor client={client} onLock={onLock} allowPrepare={client===cookieClient&&import.meta.env.VITE_AGRY_OWNER_CONTENT_RELEASE_ENABLE==='1'}/>
-       :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken}/>
+       :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
     <footer><span>AGRYDEV · Operations workspace</span><a href={publicSite}>Back to the AGRYDEV website</a></footer>

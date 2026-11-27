@@ -13,6 +13,7 @@ const build=resolve(process.argv[2]||'dist-owner-session');
 const provider='https://qjfjbfwuvwyholifdaon.supabase.co';
 const workerOff=process.env.AGRY_ATTACH_WORKER_OFF==='1';
 const noCookie=process.env.AGRY_MEDIA_NO_COOKIE==='1';
+const direct=process.env.AGRY_MEDIA_DIRECT==='1';
 const mediaTraffic=[];
 const host=new URL(origin).hostname;
 const responses={'.html':'text/html','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2'};
@@ -138,13 +139,13 @@ try {
   await p.getByLabel('Rights status').selectOption('owned');
   await p.getByRole('button',{name:'Upload 1 privately'}).click();
   await p.getByRole('heading',{name:'crop-rows.png'}).waitFor();
-  const previewResponse=p.waitForResponse(r=>r.url().endsWith('/__owner-api/media-preview'));
+  const previewResponse=p.waitForResponse(r=>r.url().endsWith(direct?'/agry_owner_media_inline_read':'/__owner-api/media-preview'));
   await p.getByRole('button',{name:'Preview crop-rows.png'}).click();
   await p.waitForFunction(()=>document.querySelector('dialog img')?.naturalWidth>0);
   const imageResponse=await previewResponse;
-  assert.match(imageResponse.headers()['cache-control'],/private/);
+  if(!direct)assert.match(imageResponse.headers()['cache-control'],/private/);
   assert.match(imageResponse.headers()['cache-control'],/no-store/);
-  assert.equal(imageResponse.headers()['x-content-type-options'],'nosniff');
+  if(!direct)assert.equal(imageResponse.headers()['x-content-type-options'],'nosniff');
   assert.match(await p.locator('dialog img').getAttribute('src'),/^blob:/);
   await p.getByRole('button',{name:'Close',exact:true}).last().click();
   await p.getByRole('button',{name:'Edit crop-rows.png'}).click();
@@ -162,13 +163,15 @@ try {
   await p.getByRole('heading',{name:'crop-rows.png'}).waitFor();
   assert.equal(await p.locator('.owner-media').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
 
-  assert.ok(mediaTraffic.length>5);
-  assert.ok(mediaTraffic.every(x=>noCookie?(!x.cookie&&((x.bearer&&x.status===200)||(!x.bearer&&x.status===401))):(x.cookie&&!x.bearer&&x.status===200)));
+  if(direct){assert.equal(mediaTraffic.length,0);assert.ok(sdkCalls.some(p=>p.endsWith('/agry_owner_media_inline_save')));}
+  else{assert.ok(mediaTraffic.length>5);
+  assert.ok(mediaTraffic.every(x=>noCookie?(!x.cookie&&((x.bearer&&x.status===200)||(!x.bearer&&x.status===401))):(x.cookie&&!x.bearer&&x.status===200)));}
     await p.reload();
     await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
     await p.getByRole('button',{name:'Media library',exact:true}).click();
     await p.getByRole('heading',{name:'crop-rows.png'}).waitFor();
-    assert.deepEqual(mediaTraffic.slice(-2).map(x=>[x.status,x.bearer,x.cookie]),[[401,false,false],[200,true,false]]);
+    if(direct)assert.equal(mediaTraffic.length,0);
+    else assert.deepEqual(mediaTraffic.slice(-2).map(x=>[x.status,x.bearer,x.cookie]),[[401,false,false],[200,true,false]]);
     await p.getByRole('button',{name:'Sign out'}).click();
     await at('/login/');
     await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
