@@ -771,7 +771,7 @@ export default function App({editor=null}={}) {
               const isActive = activePage === tab.id;
               return (
                 <React.Fragment key={tab.id}>
-                  {index > 0 && <span aria-hidden="true" className="agry-nav-separator">|</span>}
+                  {index > 0 && <span aria-hidden="true" className="agry-nav-separator"/>}
                   <RouteLink
                   page={tab.id} onNavigate={navigateToPage} active={isActive}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer ${

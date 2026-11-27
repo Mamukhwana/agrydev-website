@@ -41,11 +41,12 @@
 }
 /* Decorative dividers belong to the desktop navigation, not the links. */
 .agry-site-nav .agry-nav-separator {
-  color: #577264;
-  flex: 0 0 auto;
-  font-size: 0.875rem;
-  line-height: 1;
-  user-select: none;
+  align-self:center;
+  flex:0 0 1px;
+  width:1px;
+  height:0.85rem;
+  background:#577264;
+  transform:translateY(-1px);
   pointer-events: none;
 }
 .mc-root.ce-fieldframe > header .fieldframe-mobile-menu .studio-route > span:first-child {min-width:0}
