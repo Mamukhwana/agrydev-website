@@ -142,6 +142,11 @@ function Workspace({onLock,onSignOut}){
 }
 function App(){
  const [phase,setPhase]=useState('login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ useEffect(()=>{
+   if (!/^(?:\/login|\/dashboard)\/?$/.test(window.location.pathname)) return;
+   const route=phase==='inbox'?'/dashboard/':'/login/';
+   if(window.location.pathname!==route)window.history.replaceState(null,'',route);
+ },[phase]);
  const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
  const lock=React.useCallback((why='')=>{
    epoch.current++;locked.current=true;expiry.current=0;setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
