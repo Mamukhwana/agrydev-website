@@ -12,8 +12,10 @@ export default defineConfig(({mode})=>{
     }
     input.admin=fileURLToPath(new URL('./admin.html',import.meta.url));
   }
+  const media=(cookies||attach)&&env.VITE_AGRY_OWNER_MEDIA_ENABLE==='1';
   const plugins=[{name:'agry-owner-cookie-csp',transformIndexHtml(html,context){
     if(context.path!=='/admin.html')return html;
+    if(media)html=html.replace("img-src 'self' data:","img-src 'self' data: blob:");
     if(cookies)return html.replace('connect-src https://qjfjbfwuvwyholifdaon.supabase.co', "connect-src 'self'");
     if(attach)return html.replace('connect-src https://qjfjbfwuvwyholifdaon.supabase.co', "connect-src 'self' https://qjfjbfwuvwyholifdaon.supabase.co");
     return html;

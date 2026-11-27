@@ -1,3 +1,4 @@
+import {OwnerMedia} from './OwnerMedia.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createClient} from '@supabase/supabase-js';
@@ -12,6 +13,7 @@ const key=import.meta.env.VITE_AGRY_ADMIN_PUBLISHABLE_KEY;
 const cookieSession=import.meta.env.VITE_AGRY_ADMIN_COOKIE_SESSION==='1';
 const sdkAttach=import.meta.env.VITE_AGRY_ADMIN_SDK_ATTACH==='1';
 const edgeEnabled=cookieSession||sdkAttach;
+const mediaEnabled=edgeEnabled&&import.meta.env.VITE_AGRY_OWNER_MEDIA_ENABLE==='1';
 const enabled=import.meta.env.VITE_AGRY_ADMIN_ENABLE==='1' && (cookieSession||/^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key||''));
 function ownerRequest(op,input={},options={}){
   return fetch('/__owner-api/'+op,{
@@ -131,7 +133,7 @@ function InboxView({onLock,client}){
    {view&&<SubmissionDetail reference={view} onClose={close} onLock={onLock} client={client}/>}
  </>;
 }
-function Workspace({onLock,onSignOut,client}){
+function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
  const [page,setPage]=useState('overview');
  const heading=useRef(null);
  const current=nav.find(x=>x.key===page)??nav[0];
@@ -158,10 +160,10 @@ function Workspace({onLock,onSignOut,client}){
     <header className="topbar"><span className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true"/><b>{current.title}</b></span>
      <div className="top-actions"><span className="verified"><ShieldCheck size={17} aria-hidden="true"/> Two-step verified</span><button className="secondary" type="button" onClick={onSignOut}><LogOut size={17} aria-hidden="true"/> Sign out</button></div></header>
     <main id="content" tabIndex="-1" className="content">
-     <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / ADMIN</p><h1 ref={heading} tabIndex="-1">{current.title}</h1><p className="intro">{subtitles[page]}</p></div>
+     <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / ADMIN</p><h1 ref={heading} tabIndex="-1">{current.title}</h1><p className="intro">{page==='media'&&mediaEnabled?'Maintain private, unpublished assets.':subtitles[page]}</p></div>
      {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={props=><SubmissionDetail {...props} client={client}/>} formatTime={formatTime} types={types}/>
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
-       :<PlanningPage view={page} onNavigate={switchTo}/>}
+       :page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken}/>:<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
     <footer><span>AGRYDEV · Operations workspace</span><a href={publicSite}>Back to the AGRYDEV website</a></footer>
    </div>
@@ -390,10 +392,21 @@ function App(){
      setFactor(null);setPhase('inbox');
    },'That code could not be verified. Check your authenticator and try the next code.');
  }
+ const getMediaAccessToken=React.useCallback(async()=>{
+   if(!sdkAttach||phase!=='inbox'||locked.current||expiry.current<=Date.now())return null;
+   const proof=tabProof.current;
+   if(proof?.expires>Date.now())return proof.token;
+   if(!sdkHeld.current)return null;
+   const generation=epoch.current;
+   const {data,error}=await sdkClient.auth.getSession();
+   if(error||generation!==epoch.current||locked.current||expiry.current<=Date.now())return null;
+   const session=data?.session;
+   return session?.expires_at*1000>Date.now()&&typeof session.access_token==='string'?session.access_token:null;
+ },[phase]);
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
  if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
    <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
- if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
+ if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} getMediaAccessToken={getMediaAccessToken} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
  const options={
   login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],
   start:['Set up your authenticator','Add an authenticator app to secure the AGRYDEV owner account. The inbox remains locked until verification is complete.'],

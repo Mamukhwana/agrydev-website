@@ -1,3 +1,4 @@
+import {isOwnerMediaAction,handleOwnerMedia} from './owner-media.mjs';
 // Same-origin owner session gateway. Disabled unless both the cookie-mode UI
 // and explicitly configured worker are deployed together.
 const ownerOrigin = 'https://agrydev-owner-inbox.pages.dev';
@@ -177,23 +178,22 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
     if (!uri.pathname.startsWith(prefix)) return null;
     const op=uri.pathname.slice(prefix.length);
     const attachMode=env?.AGRY_OWNER_SESSION_MODE==='sdk-attach';
+    const media=isOwnerMediaAction(op);
     if ((op==='attach'&&!attachMode)||(attachMode&&['login','enroll','verify'].includes(op))||
-        !Object.hasOwn(limits,op)||origin!==ownerOrigin|| uri.search||uri.hash||
+        (!Object.hasOwn(limits,op)&&!media)||(media&&env?.AGRY_OWNER_MEDIA_ENABLE!=='1')||origin!==ownerOrigin|| uri.search||uri.hash||
         request.method!=='POST'||env?.AGRY_OWNER_SESSION_ENABLE!=='1') {
       return answer(404,{error:'not_found'});
     }
     if (request.headers.get('origin')!==origin||request.headers.get(marker)!=='1'||
         (request.headers.has('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin')||
-        request.headers.has('authorization')) return answer(403,{error:'denied'});
+        (!media&&request.headers.has('authorization'))) return answer(403,{error:'denied'});
     const providerKey=env.AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY;
     if (typeof providerKey!=='string'||!publishable.test(providerKey)) return unavailable();
     try {
       const key=await importKey(env.AGRY_OWNER_SESSION_KEY);
       const now=clock();
       if (!key||!fixtureClock(now)) return unavailable();
-      const input=await body(request,limits[op]);
-      if (!input) return malformed();
-      const upstream=async(method,path,token,body)=>{
+      const upstream=async(method,path,token,body,showCode=false)=>{
         const res=await fetchProvider(project+path,{
           method,headers:{apikey:providerKey,accept:'application/json',
             ...(path.startsWith('/auth/v1/')?{'x-supabase-api-version':'2024-01-01'}:{}),
@@ -204,11 +204,36 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         });
         let data=null;
         if (res.ok&&res.status!==204) data=await res.json();
-        return {status:res.status,ok:res.ok,data};
+        const rawCode=showCode&&!res.ok?(await res.json().catch(()=>null))?.code:null;
+        const code=typeof rawCode==='string'&&/^[A-Z0-9]{5}$/.test(rawCode)?rawCode:null;
+        return {status:res.status,ok:res.ok,data,code};
       };
       const eligibility=token=>upstream('POST','/rest/v1/rpc/agry_may_enroll_owner_mfa',token,{});
       const page=(token,params)=>upstream('POST','/rest/v1/rpc/agry_owner_inbox_page',token,params);
       const requestOwner=()=>openCookie(request,key,origin,now,attachMode);
+      if(media){
+        const header=request.headers.get('authorization');
+        const sessionCookie=await requestOwner();
+        if(header!==null&&(!attachMode||env.AGRY_OWNER_MEDIA_BEARER_ENABLE!=='1'||sessionCookie||
+          !/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(header)||header.length>2407))
+          return answer(403,{error:'denied'});
+        if(!sessionCookie&&header===null)
+          return answer(401,{error:'owner_cookie_missing'});
+        const token=sessionCookie?.token??header.slice(7);
+        // Decoded claims only reject invalid input; the pinned provider and
+        // every Media RPC independently verify the signature and current MFA.
+        const claims=attachMode?sdkExpiryClaims(token):readAccess(token);
+        if(!claims||!isRef(claims.sub)||claims.aal!=='aal2'||claims.exp<=now||sessionCookie&&sessionCookie.phase!=='inbox')
+          return denied(false);
+        const session={phase:'inbox',token,claims};
+        return handleOwnerMedia(request,env,{origin,session,checkedBearer:header!==null,rpc:(name,params)=>{
+          if(!/^agry_owner_media_(list|read|update|archive|inline_save|inline_read|reserve|finish)$/.test(name))
+            return {ok:false,status:400};
+          return upstream('POST','/rest/v1/rpc/'+name,session.token,params,true);
+        }});
+      }
+      const input=await body(request,limits[op]);
+      if (!input) return malformed();
       const setOwner=async owner=>answer(200,{phase:owner.phase,...(owner.phase==='inbox'?{expires:owner.expires}:{} )},
         await seal(owner,key,origin));
       if(op==='attach'){
@@ -348,8 +373,9 @@ return {async fetch(request,env){
   const headers=new Headers(page.headers);
   for (const [name,value] of Object.entries(noCache)) headers.set(name,value);
   const connect=env.AGRY_OWNER_SESSION_MODE==='sdk-attach'?"'self' "+project:"'self'";
+  const mediaBlob=env.AGRY_OWNER_MEDIA_ENABLE==='1'?' blob:':'';
   headers.set('content-security-policy',
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"+mediaBlob+"; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
   return new Response(page.body,{status:page.status,headers});
 }};
 }
