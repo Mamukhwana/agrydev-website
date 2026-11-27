@@ -8,7 +8,8 @@ import {createServer} from 'node:https';
 import {fixture,origin,environment,reference} from './fixtures/owner-session-provider.mjs';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-const build=resolve(process.argv[2]||'dist-owner-session');
+let build=resolve(process.argv[2]||'dist-owner-session');
+const nextBuild=process.env.AGRY_QA_NEXT_RELEASE?resolve(process.env.AGRY_QA_NEXT_RELEASE):null;
 const provider='https://qjfjbfwuvwyholifdaon.supabase.co';
 const workerOff=process.env.AGRY_ATTACH_WORKER_OFF==='1';
 const contentMode=process.env.AGRY_QA_CONTENT==='1';
@@ -125,6 +126,19 @@ try {
   await at('/dashboard/');
   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   await p.getByText(reference,{exact:true}).first().waitFor();
+  if(nextBuild){
+   const bundle=()=>p.locator('script[type=module]').first().getAttribute('src');
+   const previous=await bundle();
+   build=nextBuild;
+   assert.equal(await bundle(),previous,'A deployment must not replace the page under a signed-in admin');
+   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+   await p.reload(); // The user chooses to refresh; the release does not do it.
+   await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+   assert.notEqual(await bundle(),previous,'The intentional refresh must load the new release');
+   assert.equal(sdkCalls.filter(path=>path==='/auth/v1/logout').length,0);
+   assert.equal(f.calls.filter(call=>call.p==='/auth/v1/logout').length,0);
+   assert.equal(await p.getByRole('heading',{name:'Owner sign-in'}).count(),0);
+  }
   const target={p_page:'home',p_section:'hero'};
   const go=async()=>{
     await p.getByRole('button',{name:'Pages & notice'}).click();

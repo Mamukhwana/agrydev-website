@@ -25,3 +25,16 @@ This is an isolated read-only admin surface. It does not enable registration, de
 ## Dashboard navigation
 
 After TOTP sign-in, Overview reads up to five newest submissions from the existing owner-gated inbox RPC; there are no all-time counts or synthetic analytics. The complete paginated Inbox and individual submission detail remain read-only. The public site link is the AGRYDEV GitHub Pages URL, not the admin host. Pages & notice, Navigation menu, Programmes & cohorts, Media library, URLs & redirects, and Analytics are planning/read-only views; they do not edit, publish, upload, create redirects, or claim an analytics connection. This upgrade needs no database migration beyond the existing owner inbox SQL and does not enable public form collection.
+
+## Leave the owner's active tab alone
+Do not refresh, navigate, sign out, close or otherwise change the owner's
+logged-in browser tab while deploying. Verify the public build in a separate
+tab and use an isolated test session for authenticated checks. Preserve the
+session keys and namespace between deploys unless a separately approved
+security incident requires a rotation. When possible retain hashed assets
+from the prior release for already-open tabs. An intended idle/expiry lock
+still applies and is not a deployment event.
+
+For a release-to-release regression, set `AGRY_QA_NEXT_RELEASE` to the new
+packaged fixture and run `tests/owner-sdk-attach-browser.qa.mjs` against the
+old one. Test both cookie and same-tab fallback, without a real owner login.
