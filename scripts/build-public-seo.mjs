@@ -1,11 +1,12 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
-import {fetchSettings,nativePaths,seo,siteRoot,tags} from '../src/seo.mjs';
+import {nativePaths,seo,siteRoot,tags} from '../src/seo.mjs';
+import {fetchBuildSettings} from "./seo-build-retry.mjs";
 
 const key=process.env.VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY;
 const html=await readFile('dist/index.html','utf8');
 const escape=v=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rows=await Promise.all(Object.entries(nativePaths).map(async ([id,path])=>{
- const published=await fetchSettings(id,key,AbortSignal.timeout(7000));
+ const published=await fetchBuildSettings(id,key);
  const m=seo(id,published);
  const head='<meta name="agry-entry-page" content="'+id+'"/><title>'+escape(m.title)+'</title>'+
  tags(m).filter(([, , ,v])=>v).map(([element,attribute,name,v])=>
