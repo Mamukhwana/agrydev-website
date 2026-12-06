@@ -2,7 +2,7 @@ import {OwnerMedia} from './OwnerMedia.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createClient} from '@supabase/supabase-js';
-import {ArrowLeft,ArrowRight,Check,ChevronRight,LockKeyhole,LogOut,RefreshCw,ShieldCheck,X} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Check,ChevronRight,FileText,LockKeyhole,LogOut,RefreshCw,ShieldCheck,Users,X} from 'lucide-react';
 import {clearReloadProof,loadReloadProof,saveReloadProof} from './refresh-vault.js';
 import '../fonts.css';
 import './style.css';
@@ -10,6 +10,9 @@ import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.j
 import ContentEditor from './ContentEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import PageEditing from './PageEditing.jsx';
+import CmsLibrary from './cms/CmsLibrary.jsx';
+import TeamPage from './TeamPage.jsx';
+import {completeInvitation,InviteForm,InvitationProblem,readInvitation} from './InviteForm.jsx';
 import {canonicalFor} from '../seo.mjs';
 import {publicOrigin} from '../domains.mjs';
 import {siteLocation,isEditionPage,isCmsSlug} from './current-page.mjs';
@@ -21,6 +24,10 @@ const sdkAttach=import.meta.env.VITE_AGRY_ADMIN_SDK_ATTACH==='1';
 const edgeEnabled=cookieSession||sdkAttach;
 const mediaEnabled=edgeEnabled&&import.meta.env.VITE_AGRY_OWNER_MEDIA_ENABLE==='1';
 const enabled=import.meta.env.VITE_AGRY_ADMIN_ENABLE==='1' && (cookieSession||/^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key||''));
+let incomingInvitation=readInvitation(window);
+const validRole=value=>['owner','editor','reviewer'].includes(value);
+const ownerNav=[...nav,{key:'team',title:'Team',icon:Users}];
+const staffNav=[{key:'library',title:'Content library',icon:FileText}];
 function ownerRequest(op,input={},options={}){
   return fetch('/__owner-api/'+op,{
     ...options,method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
@@ -31,7 +38,8 @@ const rpcCalls={agry_owner_settings:'site-settings',agry_owner_inbox_page:'page'
   agry_owner_content_save:'content-save',agry_owner_content_prepare:'content-prepare',
   agry_owner_assembly_read:'assembly-read',agry_owner_assembly_save:'assembly-save',agry_owner_assembly_release:'assembly-release',agry_owner_layout_read:'layout-read',agry_owner_layout_save:'layout-save',agry_owner_section_release:'section-release',
   agry_owner_cms_list:'cms-list',agry_owner_cms_read:'cms-read',agry_owner_cms_create:'cms-create',
-  agry_owner_cms_save:'cms-save',agry_owner_cms_release:'cms-release'};
+  agry_owner_cms_save:'cms-save',agry_owner_cms_release:'cms-release',
+  agry_team_list:'team-list',agry_team_set_role:'team-set-role',agry_team_revoke:'team-revoke'};
 const directRoute=next=>{
   if(sdkAttach&&window.location.pathname!==next){
     window.history.replaceState(null,'',next==='/login/'?next:next+window.location.search);
@@ -71,7 +79,7 @@ function Action({children,...props}){return <button className="primary" {...prop
 function SignInForm({busy,onSignIn}){
  const [email,setEmail]=useState(''),[password,setPassword]=useState('');
  return <form onSubmit={e=>{e.preventDefault();const value=password;setPassword('');void onSignIn(email.trim(),value);}}>
-   <label>Owner email<input type="email" autoComplete="username" autoCapitalize="none" spellCheck="false" required value={email} onChange={e=>setEmail(e.target.value)} maxLength={254}/></label>
+   <label>Email address<input type="email" autoComplete="username" autoCapitalize="none" spellCheck="false" required value={email} onChange={e=>setEmail(e.target.value)} maxLength={254}/></label>
    <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} maxLength={1024}/></label>
    <Action type="submit" disabled={busy}>{busy?'Checking sign-in…':'Sign in'} <ArrowRight size={17} aria-hidden="true"/></Action>
  </form>;
@@ -174,25 +182,37 @@ function OwnerSite({onSignOut}){
    <noscript><a href={publicSite}>Open the AGRYDEV website</a></noscript>
  </div>;
 }
-function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
+function Workspace({role,onLock,onSignOut,client,getMediaAccessToken}){
+ const owner=role==='owner';
+ const navigation=owner?ownerNav:staffNav;
  const siteHref=edgeEnabled?'/site/':publicSite;
  const params=new URLSearchParams(location.search);
  const requested=params.get('edit');
  const initialEdit=isEditionPage(requested)?requested:'home';
  const editCms=['page','post'].includes(params.get('edit_kind'))&&isCmsSlug(params.get('edit_slug'));
- const [page,setPage]=useState(()=>isEditionPage(requested)||editCms?'pages':'overview');
+ const [page,setPage]=useState(()=>owner?(isEditionPage(requested)||editCms?'pages':'overview'):'library');
  const heading=useRef(null);
- const current=nav.find(x=>x.key===page)??nav[0];
+ const current=navigation.find(x=>x.key===page)??navigation[0];
  const switchTo=next=>{
   setPage(next);
   requestAnimationFrame(()=>{window.scrollTo({top:0,left:0,behavior:'instant'});heading.current?.focus({preventScroll:true});});
  };
  useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
+ async function invite(email,role){
+   if(client===cookieClient){
+     const reply=await ownerRequest('team-invite',{email,role});
+     if(!reply.ok)throw Error('Invitation unavailable');
+     return reply.data.data;
+   }
+   const result=await client.functions.invoke('agry-team-invite',{body:{email,role}});
+   if(result.error)throw result.error;
+   return result.data;
+ }
  return <div className="shell field-office">
    <a className="skip" href="#content">Skip to workspace content</a>
    <aside className="side"><Brand/>
-    <div className="sidenav"><nav aria-label="Owner workspace">
-     {nav.map(({key,title,icon:Icon},i)=><React.Fragment key={key}>
+    <div className="sidenav"><nav aria-label="Workspace navigation">
+     {navigation.map(({key,title,icon:Icon},i)=><React.Fragment key={key}>
       {i===0&&<span className="side-label">Workspace</span>}
       {i===6&&<span className="side-label operations-label">Operations</span>}
       <button type="button" aria-current={page===key?'page':undefined} onClick={()=>switchTo(key)}>
@@ -200,14 +220,16 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
       </button>
      </React.Fragment>)}
     </nav></div>
-    <div className="side-footer"><p className="side-status"><span/> Owner workspace</p><a href={siteHref}>Back to the AGRYDEV website</a></div>
+    <div className="side-footer"><p className="side-status"><span/> {role[0].toUpperCase()+role.slice(1)} workspace</p>{owner&&<a href={siteHref}>Back to the AGRYDEV website</a>}</div>
    </aside>
    <div className="workspace">
     <header className="topbar"><span className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true"/><b>{current.title}</b></span>
      <div className="top-actions"><span className="verified"><ShieldCheck size={17} aria-hidden="true"/> Two-step verified</span><button className="secondary" type="button" onClick={onSignOut}><LogOut size={17} aria-hidden="true"/> Sign out</button></div></header>
     <main id="content" tabIndex="-1" className="content">
-     <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / ADMIN</p><h1 ref={heading} tabIndex="-1">{current.title}</h1><p className="intro">{page==='media'&&mediaEnabled?'Maintain private, unpublished assets.':subtitles[page]}</p></div>
-     {page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={props=><SubmissionDetail {...props} client={client}/>} formatTime={formatTime} types={types}/>
+     <div className="workspace-heading"><p className="eyebrow"><span/> FIELD OFFICE / {role.toUpperCase()}</p><h1 ref={heading} tabIndex="-1">{current.title}</h1>{owner&&<p className="intro">{page==='team'?'Manage team access to the workspace.':page==='media'&&mediaEnabled?'Maintain private, unpublished assets.':subtitles[page]}</p>}</div>
+     {!owner?<CmsLibrary client={client} role={role} onLock={onLock}/>
+       :page==='team'?<TeamPage client={client} invite={invite} onLock={onLock}/>
+       :page==='overview'?<Overview client={client} onLock={onLock} onNavigate={switchTo} isAuthError={authError} Detail={props=><SubmissionDetail {...props} client={client}/>} formatTime={formatTime} types={types}/>
        :page==='inbox'?<InboxView onLock={onLock} client={client}/>
        :page==='pages'&&import.meta.env.VITE_AGRY_OWNER_CONTENT_ENABLE==='1'?
         (import.meta.env.VITE_AGRY_OWNER_LAYOUT_ENABLE==='1'?
@@ -217,12 +239,15 @@ function Workspace({onLock,onSignOut,client,getMediaAccessToken}){
        :page==='settings'?<SiteSettings client={client}/>:page==='media'&&mediaEnabled?<OwnerMedia onLock={onLock} getAccessToken={getMediaAccessToken} directClient={sdkAttach&&client!==cookieClient?client:null}/>
        :<PlanningPage view={page} onNavigate={switchTo}/>}
     </main>
-    <footer><span>AGRYDEV · Operations workspace</span><a href={siteHref}>Back to the AGRYDEV website</a></footer>
+    <footer><span>AGRYDEV · Operations workspace</span>{owner&&<a href={siteHref}>Back to the AGRYDEV website</a>}</footer>
    </div>
  </div>;
 }
 function App(){
- const [phase,setPhase]=useState(edgeEnabled?'bootstrap':'login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ const invitation=useRef(incomingInvitation);
+ const [phase,setPhase]=useState(invitation.current?'invitation':edgeEnabled?'bootstrap':'login'),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[factor,setFactor]=useState(null);
+ const [role,setRole]=useState(null);
+ useEffect(()=>{incomingInvitation=null;},[]);
  // Preserve the existing separate route semantics for the legacy build.
  useEffect(()=>{
    if(edgeEnabled||!/^(?:\/login|\/dashboard)\/?$/.test(window.location.pathname))return;
@@ -234,7 +259,7 @@ function App(){
  const [edgeWorkspace,setEdgeWorkspace]=useState(cookieSession);
  const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
  const lock=React.useCallback((why='')=>{
-   epoch.current++;locked.current=true;expiry.current=0;setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
+   epoch.current++;locked.current=true;expiry.current=0;invitation.current=null;setRole(null);setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
    if(sdkAttach){
      const hadSdk=sdkHeld.current, proof=tabProof.current;
      sdkHeld.current=false;tabProof.current=null;setProofClient(null);setEdgeWorkspace(false);
@@ -302,9 +327,12 @@ function App(){
 
  const restore=React.useCallback(async signal=>{
    const siteRequested=['/site','/site/','/site/index.html'].includes(window.location.pathname);
-   const verifiedRoute=siteRequested?'/site/':'/dashboard/';
-   const verifiedPhase=siteRequested?'website':'inbox';
-   if(!edgeEnabled||!enabled)return;
+   function openWorkspace(memberRole){
+     const site=siteRequested&&memberRole==='owner';
+     setRole(memberRole);
+     if(!directRoute(site?'/site/':'/dashboard/'))setPhase(site?'website':'inbox');
+   }
+   if(!edgeEnabled||!enabled||invitation.current)return;
    setPhase('bootstrap');setError('');setMessage('');
    try{
      const edgeSignal=sdkAttach?AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]):signal;
@@ -313,12 +341,12 @@ function App(){
      if(reply.status===401&&!sdkAttach){if(!directRoute('/login/'))setPhase('login');return;}
      if(!reply.ok||!(sdkAttach?['inbox']:['start','challenge','inbox']).includes(reply.data.phase))throw Error();
      if(reply.data.phase==='inbox'){
-       if(!Number.isInteger(reply.data.expires)||reply.data.expires*1000<=Date.now())throw Error();
+       if(!validRole(reply.data.role)||!Number.isInteger(reply.data.expires)||reply.data.expires*1000<=Date.now())throw Error();
        expiry.current=reply.data.expires*1000;last.current=Date.now();
        setEdgeWorkspace(true);
+       openWorkspace(reply.data.role);return;
      }
-     if(directRoute(reply.data.phase==='inbox'?verifiedRoute:'/login/'))return;
-     setPhase(reply.data.phase==='inbox'?verifiedPhase:reply.data.phase);
+     if(!directRoute('/login/'))setPhase(reply.data.phase);
    }catch{
      if(!signal?.aborted){
        if(sdkAttach){
@@ -331,22 +359,22 @@ function App(){
              const restored=createClient(url,key,{accessToken:async()=>proof.token,global:{
                fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
              }});
-             const allowed=await restored.rpc('agry_owner_inbox_page',{p_limit:1})
+             const allowed=await restored.rpc('agry_workspace_role')
                .abortSignal(AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]));
              if(signal?.aborted)return;
-             if(!allowed.error&&Array.isArray(allowed.data)&&proof.expires>Date.now()){
+             if(!allowed.error&&validRole(allowed.data)&&proof.expires>Date.now()){
                tabProof.current=proof;setProofClient(restored);expiry.current=proof.expires;last.current=Date.now();
-               directRoute(verifiedRoute);setPhase(verifiedPhase);return;
+               openWorkspace(allowed.data);return;
              }
-             if(authError(allowed.error)||proof.expires<=Date.now())await clearReloadProof();
+             if(authError(allowed.error)||(!allowed.error&&!validRole(allowed.data))||proof.expires<=Date.now())await clearReloadProof();
              else {
-               setError('Could not check your owner session. Try again.');
+               setError('Could not check your workspace session. Try again.');
                return;
              }
            }
          }catch{
            if(!signal?.aborted&&proof?.expires>Date.now()){
-             setError('Could not check your owner session. Try again.');return;
+             setError('Could not check your workspace session. Try again.');return;
            }
          }
          if(signal?.aborted)return;
@@ -355,7 +383,7 @@ function App(){
          }
          directRoute('/login/');setPhase('login');
        }
-       else setError('Could not check your owner session. Try again.');
+       else setError('Could not check your workspace session. Try again.');
      }
    }
  },[]);
@@ -375,6 +403,16 @@ function App(){
      if(valid()){if(endSession)lock(failure);else setError(failure);}
    }finally{if(valid())setBusy(false);}
  }
+ async function beginMfa(valid){
+   const access=await sdkClient.rpc('agry_may_enroll_workspace_mfa');
+   if(!valid())return;
+   if(access.error||access.data!==true){lock('This account does not have access to the workspace.');return;}
+   const factors=await sdkClient.auth.mfa.listFactors();
+   if(!valid())return;if(factors.error)throw Error();
+   const verified=factors.data.totp.find(f=>f.status==='verified');
+   if(verified){setFactor({id:verified.id});setPhase('challenge');}
+   else setPhase('start');
+ }
  function signIn(email,password){
    return step(async valid=>{
      if(cookieSession){
@@ -386,15 +424,34 @@ function App(){
      const {data,error:e}=await sdkClient.auth.signInWithPassword({email,password});
      if(!valid())return;if(e||!data.session)throw Error();
      sdkHeld.current=true;remember(data.session);
-     const access=await sdkClient.rpc('agry_may_enroll_owner_mfa');
-     if(!valid())return;
-     if(access.error||access.data!==true){lock('This account does not have access to the owner workspace.');return;}
-     const factors=await sdkClient.auth.mfa.listFactors();
-     if(!valid())return;if(factors.error)throw Error();
-     const verified=factors.data.totp.find(f=>f.status==='verified');
-     if(verified){setFactor({id:verified.id});setPhase('challenge');}
-     else setPhase('start');
-   },'Could not open the owner workspace. Check your sign-in details and connection, then try again.',{endSession:true});
+     await beginMfa(valid);
+   },'Could not open the workspace. Check your sign-in details and connection, then try again.',{endSession:true});
+ }
+ function acceptInvitation(input){
+   return step(async valid=>{
+     const flow=invitation.current;
+     if(!flow?.ticket||!sdkClient)return;
+     if(sdkAttach&&!flow.prepared){
+       // A recipient may open their link in a browser previously used by the owner.
+       await clearReloadProof();
+       const signedOut=await ownerRequest('signout',{}, {signal:AbortSignal.timeout(10000)});
+       if(!valid())return;
+       if(signedOut.data?.phase!=='login'&&signedOut.status!==404)throw Error();
+       flow.prepared=true;
+     }
+     try{
+       await completeInvitation(flow,sdkClient,input,valid,session=>{
+         sdkHeld.current=true;
+         remember(session);
+       });
+     }catch(problem){
+       if(valid()&&problem instanceof InvitationProblem){setError(problem.message);return;}
+       throw problem;
+     }
+     if(!valid()||flow.stage!=='mfa')return;
+     await beginMfa(valid);
+     if(valid())invitation.current=null;
+   },'Could not complete setup. Check your connection and continue in this tab.');
  }
  function enroll(){
    return step(async valid=>{
@@ -406,7 +463,7 @@ function App(){
        setFactor({secret:reply.data.secret,qr:dataQr(reply.data.qr)});
        setPhase('enroll');return;
      }
-     const {data,error:e}=await sdkClient.auth.mfa.enroll({factorType:'totp',issuer:'AGRYDEV',friendlyName:'AGRYDEV owner '+new Date().toISOString().slice(0,19)});
+     const {data,error:e}=await sdkClient.auth.mfa.enroll({factorType:'totp',issuer:'AGRYDEV',friendlyName:'AGRYDEV '+new Date().toISOString().slice(0,19)});
      if(!valid())return;if(e||!data?.id||!data.totp?.secret)throw Error();
      setFactor({id:data.id,secret:data.totp.secret,qr:dataQr(data.totp.qr_code)});
      setPhase('enroll');
@@ -419,10 +476,10 @@ function App(){
        const reply=await ownerRequest('verify',{code});
        if(!valid())return;
        if(reply.status===401){lock('Your sign-in expired. Sign in to continue.');return;}
-       if(!reply.ok||reply.data.phase!=='inbox'||!Number.isInteger(reply.data.expires)||
+       if(!reply.ok||reply.data.phase!=='inbox'||!validRole(reply.data.role)||!Number.isInteger(reply.data.expires)||
           reply.data.expires*1000<=Date.now())throw Error();
        expiry.current=reply.data.expires*1000;last.current=Date.now();
-       setFactor(null);if(!directRoute('/dashboard/'))setPhase('inbox');return;
+       setRole(reply.data.role);setFactor(null);if(!directRoute('/dashboard/'))setPhase('inbox');return;
      }
      const {error:e}=await sdkClient.auth.mfa.challengeAndVerify({factorId:factor.id,code});
      if(!valid())return;if(e)throw Error();
@@ -431,10 +488,10 @@ function App(){
      if(level.error||level.data?.currentLevel!=='aal2'||session.error||!session.data.session){
        lock('Two-step verification could not be checked. Sign in to try again.');return;
      }
-     // An actual protected read verifies the server's role, assurance and active-factor rules.
-     const access=await sdkClient.rpc('agry_owner_inbox_page',{p_limit:1});
+     const access=await sdkClient.rpc('agry_workspace_role');
      if(!valid())return;
-     if(access.error){lock('Could not verify owner access to the inbox. Sign in to try again.');return;}
+     if(access.error||!validRole(access.data)){lock('Could not verify workspace access. Sign in to try again.');return;}
+     let memberRole=access.data;
      let attachedExpiry;
      if(sdkAttach){
        // Save a time-bounded, encrypted same-tab fallback after current owner MFA.
@@ -445,8 +502,13 @@ function App(){
        try{
          const attached=await ownerRequest('attach',{accessToken:session.data.session.access_token},
            {signal:AbortSignal.timeout(11000)});
-         if(attached.ok&&attached.data.phase==='inbox'&&Number.isInteger(attached.data.expires))
+         if(attached.ok&&attached.data.phase==='inbox'&&validRole(attached.data.role)&&Number.isInteger(attached.data.expires)){
            attachedExpiry=attached.data.expires*1000;
+           memberRole=attached.data.role;
+         }else if(attached.status===401||attached.status===403){
+           if(valid())lock('Your workspace access changed. Sign in to continue.');
+           return;
+         }
          if(!attachedExpiry&&valid())setMessage('Signed in. This browser session could not be saved for refresh.');
        }catch{
          if(valid())setMessage('Signed in. This browser session could not be saved for refresh.');
@@ -456,7 +518,7 @@ function App(){
      }
      remember(session.data.session);
      if(attachedExpiry)expiry.current=attachedExpiry;
-     setFactor(null);setPhase('inbox');
+     setRole(memberRole);setFactor(null);setPhase('inbox');
    },'That code could not be verified. Check your authenticator and try the next code.');
  }
  const getMediaAccessToken=React.useCallback(async()=>{
@@ -473,22 +535,27 @@ function App(){
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
  if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
    <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
- if(phase==='website')return <OwnerSite onSignOut={()=>lock('You signed out of the workspace.')}/>;
- if(phase==='inbox')return <Workspace client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} getMediaAccessToken={getMediaAccessToken} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
+ if(phase==='website'&&role==='owner')return <OwnerSite onSignOut={()=>lock('You signed out of the workspace.')}/>;
+ if(phase==='inbox'&&validRole(role))return <Workspace key={role} role={role} client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} getMediaAccessToken={getMediaAccessToken} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
  const options={
-  login:['Owner sign-in','Use the email and password provided for your AGRYDEV owner account.'],
-  start:['Set up your authenticator','Add an authenticator app to secure the AGRYDEV owner account. The inbox remains locked until verification is complete.'],
+  login:['Workspace sign-in','Use the email address and password for your AGRYDEV account.'],
+  invitation:['Join the AGRYDEV team','Set up your account to access the workspace.'],
+  start:['Set up your authenticator','Add an authenticator app to secure your AGRYDEV account.'],
   enroll:['Set up your authenticator','Scan the code in your authenticator app. If you are signing in on the same phone, use the setup key instead.'],
   challenge:['Verify your sign-in','Enter the six-digit code from your AGRYDEV entry in your authenticator app.'],
  };
  return <main className="gate" aria-labelledby="gate-title"><section className="gate-card"><Brand/>
-   <p className="eyebrow"><LockKeyhole size={14} aria-hidden="true"/> Private owner workspace</p><h1 id="gate-title" ref={heading} tabIndex={-1}>{options[phase][0]}</h1><p className="intro">{options[phase][1]}</p>
+   <p className="eyebrow"><LockKeyhole size={14} aria-hidden="true"/> Private workspace</p><h1 id="gate-title" ref={heading} tabIndex={-1}>{options[phase][0]}</h1><p className="intro">{options[phase][1]}</p>
    <Notice error={error} message={message}/>
+   {phase==='invitation'&&(sdkClient?<InviteForm flow={invitation.current} busy={busy} onContinue={acceptInvitation}/>:
+    <p className="message">{window.location.origin!=='https://admin.agrydev.co.za'&&invitation.current?.ticket?
+      <a href={'https://admin.agrydev.co.za/login/#ticket='+invitation.current.ticket} rel="noreferrer">Open your invitation on the AGRYDEV login page</a>:
+      'Invitation setup requires the live AGRYDEV sign-in service. Keep the original invitation link and contact your workspace owner.'}</p>)}
    {phase==='login'&&<SignInForm busy={busy} onSignIn={signIn}/>}
    {phase==='start'&&<Action type="button" onClick={enroll} disabled={busy}>{busy?'Preparing setup…':'Set up authenticator'} <ArrowRight size={17} aria-hidden="true"/></Action>}
    {phase==='enroll'&&factor&&<div className="factor">{factor.qr&&<img src={factor.qr} alt="Authenticator QR code" width="180" height="180"/>}<details><summary>Enter the setup key manually</summary><p>Treat this key like a password. Do not send or share it.</p><code>{factor.secret}</code></details></div>}
    {(phase==='enroll'||phase==='challenge')&&<VerifyForm key={phase} busy={busy} onVerify={verify}/>}
-   {phase!=='login'&&<button type="button" className="secondary gate-logout" disabled={busy} onClick={()=>lock('You signed out of the workspace.')}><LogOut size={16} aria-hidden="true"/> Sign out</button>}
+   {phase!=='login'&&<button type="button" className="secondary gate-logout" disabled={busy} onClick={()=>lock(phase==='invitation'?'':'You signed out of the workspace.')}><LogOut size={16} aria-hidden="true"/> {phase==='invitation'?'Back to sign-in':'Sign out'}</button>}
    <footer><a href={publicSite}>Back to the AGRYDEV website</a></footer>
  </section></main>;
 }
