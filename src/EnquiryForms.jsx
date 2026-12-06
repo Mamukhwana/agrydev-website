@@ -59,7 +59,7 @@ function Field({name,label,type='text',options,required=false,autoComplete,maxLe
  </div>;
 }
 
-function EmailEnquiryDraft({kind,mail,mailTo}){
+function EmailEnquiryDraft({kind,mail,mailTo,privacyHref}){
  const [draft,setDraft]=useState(null);
  const box=useRef(null);
  useEffect(()=>{if(draft)box.current?.focus();},[draft]);
@@ -80,7 +80,7 @@ function EmailEnquiryDraft({kind,mail,mailTo}){
    {kind==='partnership'&&<Field name="organisation" label="Organisation" autoComplete="organization" maxLength={100} required/>}
    <Field name="message" label={kind==='registration'?'What would you like us to know? (optional)':'How can we help?'} type="textarea" maxLength={480} required={kind==='contact'} wide/>
   </div>
-  <p className="agry-form-note">Don’t include ID numbers, bank details or information about anyone else.</p>
+  <p className="agry-form-note">Don’t include ID numbers, bank details or information about anyone else. <a href={privacyHref} target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
   <div className="agry-form-actions"><button type="submit" className="agry-contact-action">Prepare email draft <ArrowRight aria-hidden="true"/></button><a href={mailTo}>Email {mail} directly</a></div>
   {draft&&<div className="agry-enquiry-fallback" tabIndex={-1} ref={box}>
    <strong>Email draft ready. Nothing has been sent.</strong>
@@ -91,7 +91,7 @@ function EmailEnquiryDraft({kind,mail,mailTo}){
  </form>;
 }
 
-export function EnquiryForm({kind, context=''}) {
+export function EnquiryForm({kind, context='', privacyHref}) {
  const [token,setToken]=useState(''), [attempt,setAttempt]=useState(0), [phase,setPhase]=useState('idle');
  const [error,setError]=useState(''), [receipt,setReceipt]=useState('');
  const request=useRef(null), busy=useRef(false), outcome=useRef(null);
@@ -99,7 +99,7 @@ export function EnquiryForm({kind, context=''}) {
  useEffect(()=>{if(receipt)outcome.current?.focus();},[receipt]);
  const mail=contactMail[kind];
  const mailTo='mailto:'+mail+'?subject='+encodeURIComponent('Enquiry: '+(context||titles[kind]));
- if(!enabled) return <EmailEnquiryDraft key={kind+':'+context} {...{kind,mail,mailTo}}/>;
+ if(!enabled) return <EmailEnquiryDraft key={kind+':'+context} {...{kind,mail,mailTo,privacyHref}}/>;
  if(receipt) return <div role="status" tabIndex={-1} ref={outcome} className="agry-enquiry-fallback">
    <strong>Submission received</strong><p>Your reference is {receipt}. Keep it for follow-up.</p>
  </div>;
@@ -162,6 +162,7 @@ export function EnquiryForm({kind, context=''}) {
     </>}
    </div>
    <p className="agry-form-note">AGRYDEV uses these details to review and respond to this request. Don’t include identity numbers, bank details or documents. Contact {mail} with privacy questions.</p>
+   <p className="agry-form-note"><a href={privacyHref} target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
    <label className="agry-check"><input type="checkbox" name="privacyAcknowledged" required/><span>I understand how AGRYDEV will use the information in this request. *</span></label>
    <Turnstile kind={kind} onToken={setToken} onError={unavailable} attempt={attempt}/>
    {error&&<p className="agry-form-error" role="alert">{error}</p>}
@@ -172,14 +173,14 @@ export function EnquiryForm({kind, context=''}) {
  </form>;
 }
 
-export function ContactSection(){
+export function ContactSection({privacyHref}){
  return <section className="agry-site-contact" id="contact" aria-labelledby="agry-site-contact-title">
    <div className="agry-site-contact-wrap">
     <div className="agry-site-contact-copy">
       <p className="crop-label">Get in touch</p><h2 id="agry-site-contact-title">Contact us</h2>
       <address><strong>Sandton Headquarters</strong><br/>West Tower, 2nd Floor, Nelson Mandela Square,<br/>Maude Street, Sandown, Sandton</address>
       <ul><li><a href="tel:+27101438540">+27 10 143 8540</a></li><li><a href="mailto:info@agrydev.co.za">info@agrydev.co.za</a></li></ul>
-      <EnquiryForm kind="contact"/>
+      <EnquiryForm kind="contact" privacyHref={privacyHref}/>
     </div>
     <div className="agry-map" aria-label="Map and directions">
       <iframe title="Google Maps: Nelson Mandela Square, Sandton" src={mapEmbed} loading="lazy" referrerPolicy="no-referrer" allowFullScreen/>

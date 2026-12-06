@@ -31,7 +31,7 @@ export const legalPages = {
         heading: 'Content and photography',
         paragraphs: [
           'AGRYDEV and the respective creators hold rights in the website’s text, branding and images. You may share links to public pages. Before republishing material, check the applicable licence or obtain permission from the rights holder, unless the law permits your use.',
-          'The photography credits identify the sources, creators and licences for the listed images. The same page identifies the generated illustrations used on the homepage.',
+          'The photography credits identify the sources, creators and licences for the listed images. The same page identifies the illustrations used on the homepage.',
         ],
         links: [{label: 'View photography credits', href: '/#/photo-credits'}],
       },

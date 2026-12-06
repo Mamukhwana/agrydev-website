@@ -27,7 +27,7 @@ Visitors can allow or decline analytics and change their choice through **Analyt
 
 GitHub Pages serves a static site. Application and partnership actions open an accessible contact dialog with the appropriate existing AGRYDEV email link. They do not collect personal information, submit an application, reserve a pass, or generate a receipt. The site’s programme copy, dates, statistics, and contact details are carried over as supplied.
 
-Photo credits and licence links are available above the public footer. The South African photos are illustrative and do not imply an affiliation. The assets are WebP derivatives shown in layout crops. Font and icon licences are in `public/licenses/`.
+The Terms and Conditions page links to the photo credits and licences. The South African photos are illustrative and do not imply an affiliation. The assets are WebP derivatives shown in layout crops. Font and icon licences are in `public/licenses/`.
 
 ## Submission activation
 

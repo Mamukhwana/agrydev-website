@@ -1,5 +1,6 @@
+import {legalPages} from './legal-content.mjs';
 export const siteRoot='https://agrydev.co.za/';
-export const settingsLabels={site:'Site defaults',home:'Home & Ecosystem',camps:'Youth Agri-Culture Camps',summit:'Agric Youth Culture Development Summit',corporate:'Corporate & ESD',pages:'More pages',blog:'Journal'};
+export const settingsLabels={site:'Site defaults',home:'Home & Ecosystem',camps:'Youth Agri-Culture Camps',summit:'Agric Youth Culture Development Summit',corporate:'Corporate & ESD',pages:'More pages',blog:'Journal',terms:legalPages.terms.title,privacy:legalPages.privacy.title};
 export const summaries={
  home:'Agrydev agribusiness ecosystem, youth programmes and Farmers Club.',
  camps:'Explore AGRYDEV’s Youth Agri-Culture Camps and practical agriculture learning tracks.',
@@ -8,7 +9,7 @@ export const summaries={
  pages:'Explore additional pages from AGRYDEV.',
  blog:'Read the AGRYDEV Journal.',
 };
-export const nativePaths={home:'',camps:'camps/',summit:'summit/',corporate:'corporate/'};
+export const nativePaths={home:'',camps:'camps/',summit:'summit/',corporate:'corporate/',terms:'terms/',privacy:'privacy/'};
 export const cmsPaths={blog:'journal/',pages:'pages/'};
 export const readerPath='read/';
 export function canonicalFor(scope){
@@ -27,6 +28,10 @@ export function seo(scope,config,content={}){
  const global=config?.site||{},page=scope==='site'?{}:config?.[scope]||{};
  const site=value(global.name,120)||'AGRYDEV';
  if(content.missing||scope==='read')return {title:site+' | '+(content.missing?'Page not found':'Website content'),site,noindex:true};
+ if(Object.hasOwn(legalPages,scope)){
+  const policy=legalPages[scope];
+  return {title:policy.title+' | '+site,description:policy.description,site,url:canonicalFor(scope)};
+ }
  const fallback=value(content.title,140)||(scope==='credits'?'Image Attribution':settingsLabels[scope]);
  return {
   title:value(page.title,120)||((scope==='home'||scope==='site')?value(global.title,120)||site+' | Home & Ecosystem':fallback?site+' | '+fallback:site),

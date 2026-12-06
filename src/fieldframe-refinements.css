@@ -115,3 +115,22 @@
 @media (max-width:639px) {
   .mc-root.ce-fieldframe .fieldframe-footer-utilities {justify-content:center;text-align:center}
 }
+
+.mc-root.ce-fieldframe .agry-legal-main {
+  background:#f6f6ed;
+  color:#18362d;
+  padding:clamp(2.5rem,6vw,5rem) max(1rem,5vw);
+}
+.agry-legal-document {
+  max-width:72ch;
+  margin-inline:auto;
+  overflow-wrap:break-word;
+}
+.agry-legal-document header {padding-bottom:2rem;border-bottom:1px solid #a7b8a8}
+.agry-legal-document h1 {font-size:clamp(2.35rem,5vw,3.6rem);font-weight:680;line-height:1.06}
+.agry-legal-document header p {margin-top:1rem;color:#355649;font-size:1.1rem;line-height:1.55}
+.agry-legal-document section {margin-top:2rem}
+.agry-legal-document h2 {font-size:clamp(1.2rem,2vw,1.45rem);font-weight:700;line-height:1.2}
+.agry-legal-document section p,.agry-legal-document ul {margin-top:.65rem;line-height:1.65}
+.agry-legal-document a,.agry-form-note a,.agry-analytics-panel a {text-decoration:underline;text-underline-offset:3px}
+.agry-legal-document li + li {margin-top:.3rem}

@@ -9,6 +9,7 @@ function entryHtml(origin, route) {
   const destination = origin + '/' + route + '/';
   return `<!doctype html>
 <html lang="en-ZA"><head>
+<meta name="author" content="Ndivhuwo Mamukhwana">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">

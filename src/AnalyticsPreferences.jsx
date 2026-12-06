@@ -13,12 +13,12 @@ function storedChoice() {
   } catch { return null; }
 }
 
-export default function AnalyticsPreferences({scope}) {
+export default function AnalyticsPreferences({scope,privacyHref}) {
   if (!analyticsAvailable(window, id)) return null;
-  return <PublicPreferences scope={scope} />;
+  return <PublicPreferences scope={scope} privacyHref={privacyHref} />;
 }
 
-function PublicPreferences({scope}) {
+function PublicPreferences({scope,privacyHref}) {
   const [choice, setChoice] = useState(storedChoice);
   const [editing, setEditing] = useState(false);
   const tracker = useRef(null);
@@ -78,7 +78,7 @@ function PublicPreferences({scope}) {
     {open && createPortal(
       <section id="agry-analytics-panel" className="agry-analytics-panel" aria-labelledby="agry-analytics-heading">
         <h2 id="agry-analytics-heading" tabIndex={-1} ref={panelHeading}>Website analytics</h2>
-        <p>May we use Google Analytics cookies to count visits to our public pages? You can change your choice in the footer.</p>
+        <p>May we use Google Analytics cookies to count visits to our public pages? You can change your choice in the footer. <a href={privacyHref}>Privacy Policy</a></p>
         {editing && choice && <p>Analytics are currently {choice === 'granted' ? 'on' : 'off'}.</p>}
         <div className="agry-analytics-actions">
           <button type="button" onClick={() => choose('denied')}>Decline</button>

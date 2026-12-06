@@ -1,3 +1,7 @@
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {LegalDocument} from '../src/LegalDocument.mjs';
+import {legalPages} from '../src/legal-content.mjs';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {cmsRequest} from '../src/agry-public-cms.mjs';
 import {isCmsSlug} from '../src/admin/current-page.mjs';
@@ -23,11 +27,12 @@ function documentFor(id,path,head,body){
 }
 
 const documents=await Promise.all(Object.entries(paths).map(async ([scope,path])=>{
- const metadata=seo(scope,await fetchBuildSettings(scope,key));
+ const policy=Object.hasOwn(legalPages,scope)?legalPages[scope]:null;
+ const metadata=seo(scope,policy?null:await fetchBuildSettings(scope,key));
  const head=`<title>${escape(metadata.title)}</title>`+tags(metadata)
   .filter(([, , ,value])=>value)
   .map(([element,attribute,name,value])=>`<${element} ${attribute}="${name}" ${element==='link'?'href':'content'}="${escape(value)}"/>`).join('');
- const body=`<h1>${escape(metadata.title)}</h1><p>${escape(metadata.description)}</p>`;
+ const body=policy?renderToStaticMarkup(createElement(LegalDocument,{policy})):`<h1>${escape(metadata.title)}</h1><p>${escape(metadata.description)}</p>`;
  return {path,html:documentFor(scope,path,head,body)};
 }));
 

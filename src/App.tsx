@@ -1,3 +1,5 @@
+import {LegalDocument} from './LegalDocument.mjs';
+import {legalPages} from './legal-content.mjs';
 import {applySeo,cmsPaths,fetchSettings,nativePaths,readerPath,seo} from './seo.mjs';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import PublicCms from './PublicCms.jsx';
@@ -533,7 +535,7 @@ function entryPage(){
   const marker=document.querySelector('meta[name="agry-entry-page"]')?.getAttribute('content');
   if(marker)return marker;
   const path=window.location.pathname;
-  return Object.entries({...cmsPaths,read:readerPath}).find(([,route])=>path.endsWith('/'+route))?.[0];
+  return Object.entries({...cmsPaths,terms:nativePaths.terms,privacy:nativePaths.privacy,read:readerPath}).find(([,route])=>path.endsWith('/'+route))?.[0];
 }
 function localHref(relative){
   const entry=entryPage();
@@ -545,8 +547,10 @@ function editionHref(page){
   return localHref(Object.hasOwn(nativePaths,page)?nativePaths[page]||'./':'./#/'+page);
 }
 function fromHash() {
+  const entry=entryPage();
+  if(Object.hasOwn(legalPages,entry))return entry;
   const id = window.location.hash.slice(2);
-  return Object.hasOwn(pageNames,id) ? id : (entryPage()||'home');
+  return Object.hasOwn(pageNames,id) ? id : (entry||'home');
 }
 function Photo({src, srcSet, sizes, alt, variant='', eager=false}) {
   return <figure className={'mc-photo ' + variant}><img src={src} srcSet={srcSet} sizes={sizes} alt={alt} loading={eager?'eager':'lazy'} decoding="async" fetchPriority={eager?'high':undefined}/></figure>;
@@ -565,13 +569,14 @@ export default function App({editor=null}={}) {
   // Active Top-Level Page View ('home' | 'camps' | 'summit' | 'corporate')
   const [routePage, setActivePage] = useState(fromHash);
   const activePage=editor?.page??routePage;
-  const [dynamicRoute]=useState(()=>!editor&&import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search,entryPage()):null);
+  const policy=Object.hasOwn(legalPages,activePage)?legalPages[activePage]:null;
+  const [dynamicRoute]=useState(()=>!editor&&!policy&&import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search,entryPage()):null);
   const [published,setPublished]=useState({});
   const [cmsMeta,setCmsMeta]=useState({});
   const seoScope=dynamicRoute?(dynamicRoute.slug?dynamicRoute.kind+':'+dynamicRoute.slug:dynamicRoute.kind==='post'?'blog':'pages'):activePage==='photo-credits'?'credits':activePage;
   const [seoSnapshot,setSeoSnapshot]=useState(null);
   useEffect(()=>{
-    if(editor)return;
+    if(editor||policy)return;
     const ctrl=new AbortController();
     fetchSettings(seoScope,import.meta.env.VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY,AbortSignal.any([ctrl.signal,AbortSignal.timeout(4500)]))
       .then(data=>{if(!ctrl.signal.aborted)setSeoSnapshot({scope:seoScope,data});}).catch(()=>{});
@@ -581,7 +586,7 @@ export default function App({editor=null}={}) {
     if(editor)return;
     const baseReady=seoSnapshot?.scope===seoScope;
     // Keep crawler-ready build-time tags intact when runtime settings are unavailable on a direct native route.
-    if(!baseReady&&entryPage()===seoScope&&!location.search&&!location.hash)return;
+    if(!policy&&!baseReady&&entryPage()===seoScope&&!location.search&&!location.hash)return;
     applySeo(seo(seoScope,baseReady?seoSnapshot.data:null,dynamicRoute?cmsMeta:{}));
   },[seoScope,seoSnapshot,cmsMeta,dynamicRoute,Boolean(editor)]);
   const [assembly,setAssembly]=useState(null);
@@ -595,12 +600,12 @@ export default function App({editor=null}={}) {
   },[Boolean(editor),activePage,dynamicRoute]);
   const assemblyRows=editor?.rows??(assembly?.page===activePage?assembly.rows:null);
   useEffect(()=>{
-    if(editor||import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE!=='1'||dynamicRoute)return;
+    if(editor||policy||import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE!=='1'||dynamicRoute)return;
     const ctrl=new AbortController();
     cmsRequest('sections',null,{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(4500)])})
       .then(rows=>{if(!ctrl.signal.aborted)setPublished(sectionLookup(rows));}).catch(()=>{});
     return ()=>ctrl.abort();
-  },[dynamicRoute]);
+  },[dynamicRoute,policy]);
   useEffect(()=>{
     if(editor)return;
     const locationIdentity=dynamicRoute?.slug?dynamicRoute:dynamicRoute?null:{kind:'section',page:activePage};
@@ -878,6 +883,7 @@ export default function App({editor=null}={}) {
       {/* ===================================================================== */}
       {/* VIEW 1: HOME & ECOSYSTEM (FULL BRIGHT LANDING PAGE EXPERIENCE)        */}
       {/* ===================================================================== */}
+      {policy&&<main id="main-content" tabIndex={-1} className="agry-legal-main flex-1"><LegalDocument policy={policy}/></main>}
       {dynamicRoute&&<PublicCms route={dynamicRoute} onMetadata={setCmsMeta} localHref={localHref}/>}
       {!dynamicRoute&&activePage==='read'&&<main id="main-content" tabIndex={-1} className="agry-cms-main flex-1"><h1>Website content</h1><nav aria-label="Content navigation"><a href={localHref(cmsPaths.blog)}>AGRYDEV Journal</a><a href={localHref(cmsPaths.pages)}>More from AGRYDEV</a></nav></main>}
       {!dynamicRoute && activePage === 'home' && (
@@ -1706,7 +1712,7 @@ export default function App({editor=null}={}) {
         <main id="main-content" tabIndex={-1} className="fieldframe-attribution flex-1">
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-labelledby="fieldframe-attribution-title">
             <h1 id="fieldframe-attribution-title" tabIndex={-1}>Image attribution</h1>
-            <p>The homepage market garden, youth training, summit and grower partnership scenes are generated illustrations, not photographs of AGRYDEV sites, participants or events. The sourced photographs listed below are not presented as affiliated with AGRYDEV and are resized and cropped to fit.</p>
+            <p>Illustrations depict the homepage market garden, youth training, summit and grower partnership scenes. The photographs listed below have been resized and cropped for the website.</p>
             <ul>{photoCredits.map(({title,source,Artist,LicenseShortName,LicenseUrl}) => (
               <li key={source}>
                 <a href={source}>{title}</a>
@@ -1717,7 +1723,7 @@ export default function App({editor=null}={}) {
           </section>
         </main>
       )}
-      {!editor&&<ContactSection/>}
+      {!editor&&!policy&&<ContactSection privacyHref={localHref(nativePaths.privacy)}/>}
       <footer className="bg-[#0F3D2E] text-white border-t border-white/10 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
@@ -1858,13 +1864,13 @@ export default function App({editor=null}={}) {
           <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9BB5AA]">
             <p>
               © {new Date().getFullYear()} Agrydev. All rights reserved. Cultivating the Future of
-              Agribusiness.
+              Agribusiness. <span className="block">Website by Ndivhuwo Mamukhwana</span>
             </p>
             <div className="fieldframe-footer-utilities">
               <p>West Tower, 2nd Floor, Nelson Mandela Square, Sandton</p>
-              <RouteLink page="photo-credits" onNavigate={navigateToPage} active={activePage === 'photo-credits'}>Image attribution</RouteLink>
-              <a className="studio-route" href={localHref('login/')}>Owner sign in</a>
-              {!editor && <AnalyticsPreferences scope={seoScope} />}
+              <a className="studio-route" href={localHref(nativePaths.terms)}>{legalPages.terms.title}</a>
+              <a className="studio-route" href={localHref(nativePaths.privacy)}>{legalPages.privacy.title}</a>
+              {!editor && <AnalyticsPreferences scope={seoScope} privacyHref={localHref(nativePaths.privacy)} />}
             </div>
           </div>
         </div>
@@ -1878,7 +1884,7 @@ export default function App({editor=null}={}) {
           <div className="agry-contact-panel">
             <button type="button" className="agry-contact-close" aria-label="Close" onClick={() => { setClubModalOpen(false); setPartnerModalOpen(false); }}><X aria-hidden="true"/></button>
             <h2 id="agry-contact-title">{clubModalOpen ? 'Farmers Club & programme registration' : 'Corporate & ESD partnership enquiry'}</h2>
-            <EnquiryForm key={inquiry} kind={clubModalOpen ? 'registration' : 'partnership'} context={inquiry}/>
+            <EnquiryForm privacyHref={localHref(nativePaths.privacy)} key={inquiry} kind={clubModalOpen ? 'registration' : 'partnership'} context={inquiry}/>
           </div>
         </div>
       )}

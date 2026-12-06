@@ -5,6 +5,7 @@ import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {legalPages} from '../src/legal-content.mjs';
 import {cmsRoute} from '../src/agry-public-cms.mjs';
 import {canonicalFor,seo,tags} from '../src/seo.mjs';
 
@@ -54,5 +55,15 @@ test('a Pages build includes only public routes and links, with a neutral reader
  const sitemap=await get('sitemap.xml');
  assert.match(sitemap,/<loc>https:\/\/agrydev\.co\.za\/read\/\?post=news<\/loc>/);
  assert.doesNotMatch(sitemap,/invalid|unreleased|login|dashboard|Revocable content/);
+ for(const [route,policy] of Object.entries(legalPages)){
+  const html=await get(route+'/index.html');
+  const url='https://agrydev.co.za/'+route+'/';
+  assert.ok(sitemap.includes('<loc>'+url+'</loc>'));
+  assert.ok(html.includes('<link rel="canonical" href="'+url+'"'));
+  assert.ok(html.includes(policy.title+' | AGRYDEV</title>'));
+  assert.equal((html.match(/<h2>/g)||[]).length,policy.sections.length);
+  assert.ok(html.includes('href="../assets/')||html.includes('src="../assets/'));
+ }
+
  assert.match(await get('robots.txt'),/Sitemap: https:\/\/agrydev\.co\.za\/sitemap.xml/);
 });
