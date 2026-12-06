@@ -134,8 +134,8 @@ try {
   const at=path=>p.waitForURL(local+path);
   assert.equal((await p.goto(local+'/dashboard/')).status(),200);
   await at('/login/');
-  await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
-  await p.getByLabel('Owner email').fill('owner@example.invalid');
+  await p.getByRole('heading',{name:'Workspace sign-in'}).waitFor();
+  await p.getByLabel('Email address').fill('owner@example.invalid');
   await p.getByLabel('Password',{exact:true}).fill('fixture-pass');
   await p.getByRole('button',{name:'Sign in',exact:true}).click();
   await p.getByRole('heading',{name:'Verify your sign-in'}).waitFor();
@@ -155,7 +155,7 @@ try {
    assert.notEqual(await bundle(),previous,'The intentional refresh must load the new release');
    assert.equal(sdkCalls.filter(path=>path==='/auth/v1/logout').length,0);
    assert.equal(f.calls.filter(call=>call.p==='/auth/v1/logout').length,0);
-   assert.equal(await p.getByRole('heading',{name:'Owner sign-in'}).count(),0);
+   assert.equal(await p.getByRole('heading',{name:'Workspace sign-in'}).count(),0);
   }
   const target={p_page:'home',p_section:'hero'};
   const go=async()=>{
@@ -190,13 +190,8 @@ try {
     const saved=await content.rpc('read',target);
     assert.equal(saved.revision,2);
     assert.equal(saved.content.heading,'Saved through restored owner session');
-    if(workerOff){
-      assert.ok(contentSdkCalls().length>directCalls);
-      assert.deepEqual(contentEdgeCalls,[]);
-    }else{
-      assert.ok(contentEdgeCalls.includes('/__owner-api/content-read')&&contentEdgeCalls.includes('/__owner-api/content-save'));
-      assert.equal(contentSdkCalls().length,directCalls,'No SDK content call after cookie restoration');
-    }
+    assert.ok(contentSdkCalls().length>directCalls,'A remembered SDK session should use the current credential for drafts');
+    assert.deepEqual(contentEdgeCalls,[]);
     await input.fill('Uncommitted local text');
     await content.rpc('save',{...target,p_expected_revision:2,p_content:{...saved.content,heading:'Separate browser revision'}});
     await p.getByRole('button',{name:'Save draft',exact:true}).click();
@@ -207,7 +202,7 @@ try {
   assert.equal(attachedBodies.length,1);
   assert.deepEqual(Object.keys(attachedBodies[0]),['accessToken']);
   assert.ok(!JSON.stringify(attachedBodies[0]).includes('fixture-pass')&&
-    !JSON.stringify(attachedBodies[0]).includes('newer-never-forward'));
+    !JSON.stringify(attachedBodies[0]).includes('rotating-fixture-only-'));
   // Even if an active owner browses directly to the login URL, restore first and
   // replace it with the dashboard. The owner-facing view never frames private data.
   await p.goto(local+'/login/');
@@ -327,27 +322,11 @@ try {
    await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   }
   const cookies=await context.cookies(local);
-  const proofStorage=await p.evaluate(()=>({cookies:document.cookie,local:localStorage.length,box:JSON.parse(sessionStorage.getItem('agry.owner.reload.v1'))}));
-  assert.equal(proofStorage.cookies,'');assert.equal(proofStorage.local,0);
-  assert.deepEqual(Object.keys(proofStorage.box).sort(),['data','id','iv']);
-  assert.ok(!JSON.stringify(proofStorage.box).includes(attachedBodies[0].accessToken));
+  const webStorage=await p.evaluate(()=>JSON.stringify([Object.values(localStorage),Object.values(sessionStorage),document.cookie]));
+  assert.ok(!webStorage.includes(attachedBodies[0].accessToken));
+  assert.ok(!webStorage.includes('rotating-fixture-only-'));
   if(workerOff){
     assert.equal(cookies.length,0);
-    // No worker cookie: freshly reload and continue using verified, tab-scoped proof.
-    await p.reload();
-    await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
-    await p.getByText(reference,{exact:true}).first().waitFor();
-    assert.equal(sdkCalls.filter(p=>p==='/auth/v1/token').length,1);
-    assert.equal(sdkCalls.filter(p=>p.endsWith('/verify')).length,1);
-    await verifyContentAfterReload();
-    await p.getByRole('button',{name:'Sign out'}).click();
-    await at('/login/');
-    await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
-    assert.ok(sdkCalls.includes('/auth/v1/logout'));
-    assert.equal(await p.evaluate(()=>sessionStorage.getItem('agry.owner.reload.v1')),null);
-    await p.goto(local+'/dashboard/');
-    await at('/login/');
-    await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
     assert.ok(denied.some(([path,status])=>path==='/__owner-api/attach'&&status===404));
   }else{
     assert.equal(cookies.length,1);
@@ -355,24 +334,23 @@ try {
       name:cookies[0].name,httpOnly:cookies[0].httpOnly,secure:cookies[0].secure,
       sameSite:cookies[0].sameSite,expires:cookies[0].expires,
     },{name:'__Host-agry_owner_v1',httpOnly:true,secure:true,sameSite:'Strict',expires:-1});
-    const providerCalls=sdkCalls.length;
-    await p.reload();
-    await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
-    await p.getByText(reference,{exact:true}).first().waitFor();
-    assert.equal(sdkCalls.length,providerCalls,'Restored app must use cookie RPC only');
-    assert.equal(f.calls.filter(c=>c.p==='/auth/v1/token').length,1);
-    assert.equal(f.calls.filter(c=>c.p.endsWith('/verify')).length,1);
-    await verifyContentAfterReload();
-    await p.getByRole('button',{name:'Sign out'}).click();
-    await at('/login/');
-    await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
-    assert.equal(sdkCalls.length,providerCalls,'A restored tab revokes through the Worker');
-    assert.deepEqual(await context.cookies(local),[]);
-    await p.goto(local+'/dashboard/');
-    await at('/login/');
-    await p.getByRole('heading',{name:'Owner sign-in'}).waitFor();
-    assert.ok(denied.some(([path,status])=>path==='/__owner-api/session'&&status===401));
   }
+  const beforeReload=sdkCalls.filter(path=>path.endsWith('/agry_workspace_role')).length;
+  await p.reload();
+  await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  await p.getByText(reference,{exact:true}).first().waitFor();
+  assert.ok(sdkCalls.filter(path=>path.endsWith('/agry_workspace_role')).length>beforeReload,'Restore must revalidate membership');
+  assert.equal(sdkCalls.filter(path=>path==='/auth/v1/token').length,1);
+  assert.equal(sdkCalls.filter(path=>path.endsWith('/verify')).length,1);
+  await verifyContentAfterReload();
+  await p.getByRole('button',{name:'Sign out'}).click();
+  await at('/login/');
+  await p.getByRole('heading',{name:'Workspace sign-in'}).waitFor();
+  assert.ok(f.calls.some(call=>call.p==='/auth/v1/logout'));
+  assert.deepEqual(await context.cookies(local),[]);
+  await p.goto(local+'/dashboard/');
+  await at('/login/');
+  await p.getByRole('heading',{name:'Workspace sign-in'}).waitFor();
   await p.goto(local+'/site/');
   await p.waitForURL('https://agrydev.co.za/');
   await p.getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();

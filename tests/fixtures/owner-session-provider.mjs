@@ -16,10 +16,19 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
   const token=(aal,id=owner,sid=session)=>{
     const b=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
     return b({alg:'ES256',typ:'JWT'})+'.'+b({iss:upstream+'/auth/v1',aud:'authenticated',
-      role:'authenticated',is_anonymous:false,exp:providersNow+3600,
+      role:'authenticated',is_anonymous:false,exp:f.now+3600,
       sub:id,session_id:sid,aal,amr:[{method:aal==='aal2'?'totp':'password'}]})+'.Zml4dHVyZQ';
   };
   const reply=(data,status=200)=>Response.json(data,{status});
+  let generation=0, refreshToken=null, assurance='aal1';
+  const user=()=>({id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',
+    app_metadata:{},user_metadata:{},factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+  const sessionResponse=(aal,sid=session)=>{
+    assurance=aal;
+    refreshToken='rotating-fixture-only-'+(++generation);
+    return reply({access_token:token(aal,owner,sid),refresh_token:refreshToken,token_type:'bearer',
+      expires_in:3600,expires_at:f.now+3600,user:user()});
+  };
   f.token=token;
   f.provider=async (target,options)=>{
     const parsed=new URL(target);
@@ -31,11 +40,15 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
     const data=options.body?JSON.parse(options.body):null;
     f.calls.push({p,query:parsed.search,method:options.method,aal:claims?.aal});
     if(p==='/auth/v1/token'){
+      if(parsed.searchParams.get('grant_type')==='refresh_token'){
+        if(!f.providerSession||!refreshToken||data?.refresh_token!==refreshToken)
+          return reply({error_code:'refresh_token_not_found',message:'The synthetic session ended'},400);
+        return sessionResponse(assurance,f.expectedSession);
+      }
       assert.equal(parsed.search,'?grant_type=password');
-      return data?.password==='fixture-pass'
-        ? reply({access_token:token('aal1'),refresh_token:'fixture-only-never-forward',
-          token_type:'bearer',expires_in:3600,user:{id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',app_metadata:{},user_metadata:{}}})
-        : reply(null,400);
+      if(data?.password!=='fixture-pass')return reply(null,400);
+      f.providerSession=true;
+      return sessionResponse('aal1');
     }
     if(p==='/auth/v1/logout'){
       assert.equal(parsed.search,'?scope=local');
@@ -44,8 +57,7 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
       return new Response(null,{status:204});
     }
     if(!f.providerSession)return reply(null,401);
-    const user=()=>({id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',
-      app_metadata:{},user_metadata:{},factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+    if(claims&&claims.exp<=f.now)return reply({code:'PGRST303'},401);
     if(p==='/auth/v1/user')return reply(user());
     if(p.endsWith('agry_may_enroll_workspace_mfa'))return reply(f.member);
     if(p==='/auth/v1/factors')return reply({id:factor,
@@ -55,8 +67,7 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
       if(data?.code!=='123456')return reply(null,422);
       assert.deepEqual(data,{code:'123456',challenge_id:challenge});
       f.verified=true;
-      return reply({access_token:token('aal2',owner,f.expectedSession),refresh_token:'newer-never-forward',
-        token_type:'bearer',expires_in:3600,user:user()});
+      return sessionResponse('aal2',f.expectedSession);
     }
     if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
     if(p.endsWith('/agry_workspace_role'))return reply(f.role);
