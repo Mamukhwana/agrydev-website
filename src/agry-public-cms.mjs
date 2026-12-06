@@ -1,4 +1,5 @@
-import {isCmsSlug,adminWebsite,isEditionPage} from './admin/current-page.mjs';
+import {isCmsSlug,isEditionPage} from './admin/current-page.mjs';
+import {adminWebsite,legacyAdminWebsite,isAdminOrigin} from './domains.mjs';
 
 export function cmsRoute(search){
  const p=new URLSearchParams(search);
@@ -8,8 +9,15 @@ export function cmsRoute(search){
   return {kind,slug:p.get(kind)};
  return null;
 }
-export function announceEdition(locationIdentity){
- if(window.parent!==window) window.parent.postMessage({type:'agrydev.site-location.v1',location:locationIdentity},adminWebsite);
+let ownerParentOrigin;
+export function announceEdition(locationIdentity,requestOrigin){
+ if(window.parent===window)return;
+ if(requestOrigin!==undefined){
+  if(!isAdminOrigin(requestOrigin))return;
+  ownerParentOrigin=requestOrigin;
+ }
+ const origin=ownerParentOrigin??window.location.ancestorOrigins?.[0]??legacyAdminWebsite;
+ if(isAdminOrigin(origin))window.parent.postMessage({type:'agrydev.site-location.v1',location:locationIdentity},origin);
 }
 export function cmsRequest(kind,slug,{signal}={}){
  const publishable=import.meta.env.VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY;

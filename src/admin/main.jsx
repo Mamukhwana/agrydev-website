@@ -10,6 +10,8 @@ import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.j
 import ContentEditor from './ContentEditor.jsx';
 import SiteSettings from './SiteSettings.jsx';
 import PageEditing from './PageEditing.jsx';
+import {canonicalFor} from '../seo.mjs';
+import {publicOrigin} from '../domains.mjs';
 import {siteLocation,isEditionPage,isCmsSlug} from './current-page.mjs';
 
 const url='https://qjfjbfwuvwyholifdaon.supabase.co';
@@ -147,13 +149,11 @@ function OwnerSite({onSignOut}){
  const requested=new URLSearchParams(window.location.search);
  const selection=siteLocation({kind:requested.get('kind')||'section',page:requested.get('page')||'home',slug:requested.get('slug')});
  const viewing=selection??{kind:'section',page:'home'};
- const publicUrl=new URL(publicSite);
- if(viewing.kind==='section')publicUrl.hash='/'+viewing.page;
- else publicUrl.searchParams.set(viewing.kind,viewing.slug);
+ const publicUrl=canonicalFor(viewing.kind==='section'?viewing.page:viewing.kind+':'+viewing.slug);
  useEffect(()=>{
   function receive(e){
    const data=e.data;
-   if(e.source!==iframe.current?.contentWindow||e.origin!==new URL(publicSite).origin||
+   if(e.source!==iframe.current?.contentWindow||e.origin!==publicOrigin||
       data?.type!=='agrydev.site-location.v1')return;
    setCurrent(siteLocation(data.location));
   }
@@ -168,7 +168,8 @@ function OwnerSite({onSignOut}){
      <strong>AGRYDEV <span>· Admin</span></strong>
      <div><a href="/dashboard/">Dashboard</a>{current&&<a href={'/dashboard/?'+destination}>Edit this page</a>}<button type="button" onClick={onSignOut}>Sign out</button></div>
    </nav>
-   <iframe title="AGRYDEV public website" src={publicSite} referrerPolicy="no-referrer"
+   <iframe title="AGRYDEV public website" src={publicUrl} referrerPolicy="no-referrer"
+     onLoad={()=>iframe.current?.contentWindow?.postMessage({type:'agrydev.site-location.request.v1'},publicOrigin)}
      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"/>
    <noscript><a href={publicSite}>Open the AGRYDEV website</a></noscript>
  </div>;

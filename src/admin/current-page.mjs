@@ -1,5 +1,4 @@
-export const publicWebsite='https://mamukhwana.github.io/agrydev-website/';
-export const adminWebsite='https://agrydev-owner-inbox.pages.dev';
+export {publicWebsite,adminWebsite} from '../domains.mjs';
 export const editablePages=['home','camps','summit','corporate'];
 export const isEditionPage=id=>editablePages.includes(id);
 const slug=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;

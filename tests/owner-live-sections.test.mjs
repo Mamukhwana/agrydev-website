@@ -41,7 +41,7 @@ test('owner draft not public until release, stale publish rejected, reset keeps 
 
 test('standalone public API exposes only published fields and no credentials',async()=>{
  const flags={...environment,AGRY_PUBLIC_CMS_ENABLE:'1'};
- const publicOrigin='https://mamukhwana.github.io';
+ const publicOrigin='https://agrydev.co.za';
  const mock=async(_url,req)=>{
   assert.equal(req.headers.authorization,undefined);
   assert.equal(req.headers.cookie,undefined);
@@ -54,7 +54,7 @@ test('standalone public API exposes only published fields and no credentials',as
  assert.equal((await w.fetch(req('?kind=post'),{...flags,AGRY_PUBLIC_CMS_ENABLE:'0'})).status,404);
  assert.equal((await w.fetch(req('?kind=post','https://unsafe.invalid'),flags)).status,404);
  assert.equal((await w.fetch(req('?kind=post&slug=broken/slash'),flags)).status,400);
- assert.equal((await w.fetch(req('?kind=post','https://mamukhwana.github.io','POST'),flags)).status,404);
+ assert.equal((await w.fetch(req('?kind=post','https://agrydev.co.za','POST'),flags)).status,404);
  const list=await w.fetch(req('?kind=post'),flags);
  assert.equal(list.headers.get('access-control-allow-origin'),publicOrigin);
  assert.equal(list.headers.get('access-control-allow-credentials'),null);

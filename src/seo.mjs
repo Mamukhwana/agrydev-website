@@ -1,4 +1,5 @@
-export const siteRoot='https://mamukhwana.github.io/agrydev-website/';
+import {publicWebsite as siteRoot} from './domains.mjs';
+export {siteRoot};
 export const settingsLabels={site:'Site defaults',home:'Home & Ecosystem',camps:'Youth Agri-Culture Camps',summit:'Agric Youth Culture Development Summit',corporate:'Corporate & ESD',pages:'More pages',blog:'Journal'};
 export const summaries={
  home:'Agrydev agribusiness ecosystem, youth programmes and Farmers Club.',

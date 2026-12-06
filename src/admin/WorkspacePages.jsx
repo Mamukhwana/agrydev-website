@@ -2,14 +2,16 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ArrowRight,BarChart3,CalendarDays,ChevronRight,ClipboardList,ExternalLink,FileText,Images,Inbox,LayoutDashboard,Link2,ListTree,Settings2} from 'lucide-react';
 import photoCredits from '../credits.json';
 
-export const publicSite='https://mamukhwana.github.io/agrydev-website/';
+import {publicWebsite as publicSite} from '../domains.mjs';
+import {nativePaths} from '../seo.mjs';
+export {publicSite};
 const publicPages=[
  ['Home & Ecosystem','home'],
  ['Youth Agri-Culture Camps','camps'],
  ['Agric Youth Culture Development Summit','summit'],
  ['Corporate & ESD','corporate'],
 ];
-const website=path=>publicSite+'#/'+path;
+const website=path=>path==='photo-credits'?publicSite+'#/photo-credits':publicSite+nativePaths[path];
 export const nav=[
  {key:'overview',title:'Overview',icon:LayoutDashboard},
  {key:'pages',title:'Pages & notice',icon:FileText},
@@ -48,7 +50,7 @@ function Card({title,detail,children,action}){
  return <section className="card desk-card"><header className="card-head"><div><h2>{title}</h2>{detail&&<p>{detail}</p>}</div>{action}</header>{children}</section>;
 }
 function PublicPageList(){
- return <ul className="inventory">{publicPages.map(([label,path])=><li key={path}><div><strong>{label}</strong><code>#/{path}</code></div><PublicLink path={path}>Open page</PublicLink></li>)}</ul>;
+ return <ul className="inventory">{publicPages.map(([label,path])=><li key={path}><div><strong>{label}</strong><code>/{nativePaths[path]}</code></div><PublicLink path={path}>Open page</PublicLink></li>)}</ul>;
 }
 const metricCards=[
  ['all','Form submissions',Inbox,'All public forms'],
@@ -177,7 +179,7 @@ export function PlanningPage({view,onNavigate}){
   <li><div><strong>Agric Youth Culture Development Summit</strong><p>Agenda, programme and delegate options</p></div><PublicLink path="summit">Open page</PublicLink></li>
  </ul></Card>;
  if(view==='media')inventory=<Card title="Website image attribution" detail="Credits in this website release. This is not a file manager."><ul className="inventory media-inventory">{photoCredits.map(({title,source,Artist,LicenseShortName})=><li key={source}><div><strong>{title}</strong><p>{Artist} · {LicenseShortName}</p></div><a className="external" href={source} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={15} aria-hidden="true"/></a></li>)}</ul><div className="desk-foot"><PublicLink path="photo-credits">Open website attribution</PublicLink></div></Card>;
- if(view==='redirects')inventory=<Card title="Existing website URLs" detail="These use hash routes. No redirects are created by opening this screen."><PublicPageList/></Card>;
+ if(view==='redirects')inventory=<Card title="Existing website URLs" detail="Public website pages on agrydev.co.za."><PublicPageList/></Card>;
  if(view==='analytics')inventory=<Card title="Analytics is not connected" detail="No sample charts, traffic or conversion figures are shown."><p className="card-note">The submission inbox contains records received by the site. It is not a traffic or conversion measurement tool.</p><div className="desk-foot"><button type="button" className="secondary" onClick={()=>onNavigate('inbox')}>Open actual submissions <ArrowRight size={16} aria-hidden="true"/></button></div></Card>;
  return <div className="dashboard-grid planning-grid">
    {inventory}

@@ -112,7 +112,7 @@ try {
         ...(route.request().postData()?{body:route.request().postData()}:{}),redirect:'error'});
       return route.fulfill({status:reply.status,headers:{...Object.fromEntries(reply.headers),...cors},body:await reply.text()});
     }
-    if(u.origin==='https://mamukhwana.github.io'&&u.pathname==='/agrydev-website/')
+    if(u.origin==='https://agrydev.co.za'&&['/','/camps/'].includes(u.pathname))
       return route.fulfill({contentType:'text/html',body:'<h1>Public AGRYDEV fixture</h1>'});
     external.push(u.origin);return route.abort();
   });
@@ -206,7 +206,16 @@ try {
   await at('/site/');
   const toolbar=p.getByRole('navigation',{name:'Admin toolbar'});
   await toolbar.waitFor();
-  await p.frameLocator('iframe[title="AGRYDEV public website"]').getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
+  const publicFrame=p.frameLocator('iframe[title="AGRYDEV public website"]');
+  await publicFrame.getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
+  for(const [selection,expected] of [
+    ['kind=section&page=camps','https://agrydev.co.za/camps/'],
+    ['kind=post&slug=field-notes','https://agrydev.co.za/?post=field-notes'],
+  ]){
+    await p.goto(local+'/site/?'+selection);
+    await publicFrame.getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
+    assert.equal(await p.locator('iframe[title="AGRYDEV public website"]').getAttribute('src'),expected);
+  }
   await p.reload();
   await toolbar.waitFor();
   await toolbar.getByRole('link',{name:'Dashboard'}).click();
@@ -347,7 +356,7 @@ try {
     assert.ok(denied.some(([path,status])=>path==='/__owner-api/session'&&status===401));
   }
   await p.goto(local+'/site/');
-  await p.waitForURL('https://mamukhwana.github.io/agrydev-website/');
+  await p.waitForURL('https://agrydev.co.za/');
   await p.getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
   assert.equal(await p.getByRole('navigation',{name:'Admin toolbar'}).count(),0);
   assert.deepEqual(errors,[]);

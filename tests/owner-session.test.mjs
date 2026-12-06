@@ -33,11 +33,31 @@ test('worker route boundaries and unverified dashboard redirect fail closed',asy
   assert.equal(enforce.status,303);
   assert.equal(enforce.headers.get('location'),'/login/');
   assert.equal((await worker.fetch(new Request(origin+'/'),e)).headers.get('location'),
-    'https://mamukhwana.github.io/agrydev-website/');
+    'https://agrydev.co.za/');
   const shell=await worker.fetch(new Request(origin+'/login/'),e);
   assert.match(shell.headers.get('cache-control'),/no-store/);
   assert.match(shell.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   assert.equal((await worker.fetch(new Request(origin+'/assets/logo.svg'),e)).headers.get('cache-control'),'public');
+});
+
+test('branded and previous owner hosts serve sign-in and use local preview URLs',async()=>{
+  const branded='https://admin.agrydev.co.za';
+  const flags={...environment,AGRY_OWNER_SESSION_MODE:'sdk-attach',AGRY_OWNER_LAYOUT_ENABLE:'1',
+    AGRY_OWNER_ASSEMBLY_ENABLE:'1',ASSETS:{fetch:async()=>new Response('owner shell')}};
+  assert.equal((await worker.fetch(new Request(branded+'/'),flags)).headers.get('location'),'/login/');
+  for(const host of [branded,origin]){
+    const dashboard=await worker.fetch(new Request(host+'/dashboard/'),flags);
+    assert.equal(dashboard.status,200);
+    const csp=dashboard.headers.get('content-security-policy');
+    assert.ok(csp.includes('frame-src '+host+'/builder-preview.html '+host+'/page-preview/'));
+    const preview=await worker.fetch(new Request(host+'/site/'),flags);
+    assert.ok(preview.headers.get('content-security-policy').includes('frame-src https://agrydev.co.za'));
+    const request=new Request(host+'/__owner-api/session',{method:'POST',
+      headers:{origin:host,'content-type':'application/json','x-agry-owner-request':'1'},body:'{}'});
+    const result=await worker.fetch(request,flags);
+    assert.equal(result.status,401);
+    assert.equal((await result.json()).error,'sign_in_required');
+  }
 });
 
 test('password-only cannot read, protected owner MFA survives repeated refresh and expires',async()=>{

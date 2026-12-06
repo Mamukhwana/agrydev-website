@@ -4,7 +4,7 @@ import PublicCms from './PublicCms.jsx';
 import PageAssembly from './PageAssembly.jsx';
 import {sectionOrder,normalizeAssembly} from './page-assembly.mjs';
 import {announceEdition,cmsRequest,cmsRoute,sectionLookup,publishedAssembly} from './agry-public-cms.mjs';
-import {adminWebsite} from './admin/current-page.mjs';
+import {isAdminOrigin} from './domains.mjs';
 import './public-cms.css';
 import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
 import marketGarden from './assets/fieldframe-market-garden.webp';
@@ -602,8 +602,8 @@ export default function App({editor=null}={}) {
     const locationIdentity=dynamicRoute?.slug?dynamicRoute:dynamicRoute?null:{kind:'section',page:activePage};
     announceEdition(locationIdentity);
     const identify=e=>{
-      if(e.source===window.parent&&e.origin===adminWebsite&&e.data?.type==='agrydev.site-location.request.v1')
-        announceEdition(locationIdentity);
+      if(e.source===window.parent&&isAdminOrigin(e.origin)&&e.data?.type==='agrydev.site-location.request.v1')
+        announceEdition(locationIdentity,e.origin);
     };
     window.addEventListener('message',identify);
     return ()=>window.removeEventListener('message',identify);

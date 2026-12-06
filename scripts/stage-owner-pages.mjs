@@ -1,5 +1,6 @@
 import {cp, mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {publicWebsite as publicHome} from '../src/domains.mjs';
 
 const output=process.argv[2];
 if (!output) throw new Error('Pass a new, empty output directory.');
@@ -16,7 +17,6 @@ for(const route of ['login','dashboard']){
   await mkdir(resolve(dest,route));
   await writeFile(resolve(dest,route,'index.html'),html);
 }
-const publicHome='https://mamukhwana.github.io/agrydev-website/';
 await writeFile(resolve(dest,'_redirects'),'/ '+publicHome+' 302\n');
 await writeFile(resolve(dest,'index.html'),`<!doctype html><html lang="en-ZA"><meta charset="utf-8"><title>AGRYDEV</title><main><a href="${publicHome}">Continue to the AGRYDEV website</a></main></html>\n`);
 await writeFile(resolve(dest,'_headers'),`/*

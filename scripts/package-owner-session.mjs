@@ -1,6 +1,7 @@
 // Creates a candidate artifact only. This script does not deploy or use secrets.
 import {readFile, writeFile, cp, mkdir} from 'node:fs/promises';
 import {build} from 'esbuild';
+import {publicOrigin,publicWebsite} from '../src/domains.mjs';
 import {resolve, join} from 'node:path';
 const target=process.argv[2];
 if(!target||process.argv.length!==3)throw Error('Pass one new output directory.');
@@ -18,8 +19,8 @@ await cp('dist/assets',join(out,'assets'),{recursive:true});
 for(const route of ['login','dashboard','site']){
   await mkdir(join(out,route));
   await writeFile(join(out,route,'index.html'),route==='site'
-    ?html.replace("worker-src 'none'", "worker-src 'none'; frame-src https://mamukhwana.github.io")
+    ?html.replace("worker-src 'none'", "worker-src 'none'; frame-src "+publicOrigin)
     :(builder||assembly)?html.replace("worker-src 'none'", "worker-src 'none'; frame-src 'self'"):html);
 }
 await build({entryPoints:['edge/_worker.js'],outfile:join(out,'_worker.js'),bundle:true,format:'esm',platform:'browser'});
-await writeFile(join(out,'_redirects'),'/ https://mamukhwana.github.io/agrydev-website/ 302\n');
+await writeFile(join(out,'_redirects'),'/ '+publicWebsite+' 302\n');

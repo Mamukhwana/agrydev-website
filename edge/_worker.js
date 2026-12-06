@@ -1,10 +1,9 @@
 import {isOwnerMediaAction,handleOwnerMedia} from './owner-media.mjs';
+import {adminWebsite,isAdminOrigin,publicOrigin,publicWebsite as publicSite} from '../src/domains.mjs';
 // Same-origin owner session gateway. Disabled unless both the cookie-mode UI
 // and explicitly configured worker are deployed together.
-const ownerOrigin = 'https://agrydev-owner-inbox.pages.dev';
 const project = 'https://qjfjbfwuvwyholifdaon.supabase.co';
 const prefix = '/__owner-api/';
-const publicSite = 'https://mamukhwana.github.io/agrydev-website/';
 const cookie = '__Host-agry_owner_v1';
 const marker = 'x-agry-owner-request';
 const standardSeconds = 20 * 60;
@@ -208,7 +207,7 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
     const attachMode=env?.AGRY_OWNER_SESSION_MODE==='sdk-attach';
     const media=isOwnerMediaAction(op);
     if ((op==='attach'&&!attachMode)||(attachMode&&['login','enroll','verify'].includes(op))||
-        (!Object.hasOwn(limits,op)&&!media)||(media&&env?.AGRY_OWNER_MEDIA_ENABLE!=='1')||origin!==ownerOrigin|| uri.search||uri.hash||
+        (!Object.hasOwn(limits,op)&&!media)||(media&&env?.AGRY_OWNER_MEDIA_ENABLE!=='1')||!isAdminOrigin(origin)|| uri.search||uri.hash||
         request.method!=='POST'||env?.AGRY_OWNER_SESSION_ENABLE!=='1') {
       return answer(404,{error:'not_found'});
     }
@@ -489,11 +488,10 @@ const boundedText=(value,len)=>typeof value==='string'&&Array.from(value).length
 async function publicCms(request,env,fetchProvider){
  const uri=new URL(request.url);
  const caller=request.headers.get('origin');
- const allowed=new URL(publicSite).origin;
  const output=(status,data)=>Response.json(data,{status,headers:{...noCache,
-  ...(caller===allowed?{'access-control-allow-origin':allowed}:{}),vary:'Origin'}});
- if(env.AGRY_PUBLIC_CMS_ENABLE!=='1'||uri.origin!==ownerOrigin||request.method!=='GET'||
-   (caller&&caller!==allowed))return output(404,{error:'not_found'});
+  ...(caller===publicOrigin?{'access-control-allow-origin':publicOrigin}:{}),vary:'Origin'}});
+ if(env.AGRY_PUBLIC_CMS_ENABLE!=='1'||!isAdminOrigin(uri.origin)||request.method!=='GET'||
+   (caller&&caller!==publicOrigin))return output(404,{error:'not_found'});
  const kind=uri.searchParams.get('kind'),slug=uri.searchParams.get('slug');
  const sections=kind==='sections';
  if((!sections&&!cmsKind(kind))||(slug!==null&&(!cmsSlug(slug)||sections))||
@@ -535,7 +533,7 @@ return {async fetch(request,env){
   const nav=['GET','HEAD'].includes(request.method);
   const redirect=(to)=>new Response(null,{status:303,headers:{...noCache,location:to}});
   if(path==='/page-preview/'||path==='/page-preview'||path==='/page-preview/index.html'){
-    if(!nav||url.origin!==ownerOrigin||env.AGRY_OWNER_ASSEMBLY_ENABLE!=='1')return answer(404,{error:'not_found'});
+    if(!nav||!isAdminOrigin(url.origin)||env.AGRY_OWNER_ASSEMBLY_ENABLE!=='1')return answer(404,{error:'not_found'});
     const page=await env.ASSETS.fetch(request);
     const headers=new Headers(page.headers);
     for(const [name,value] of Object.entries(noCache))headers.set(name,value);
@@ -544,7 +542,7 @@ return {async fetch(request,env){
     return new Response(page.body,{status:page.status,headers});
   }
   if(path==='/builder-preview.html'){
-    if(!nav||url.origin!==ownerOrigin||env.AGRY_OWNER_LAYOUT_ENABLE!=='1')return answer(404,{error:'not_found'});
+    if(!nav||!isAdminOrigin(url.origin)||env.AGRY_OWNER_LAYOUT_ENABLE!=='1')return answer(404,{error:'not_found'});
     const page=await env.ASSETS.fetch(request);
     const headers=new Headers(page.headers);
     for(const [name,value] of Object.entries(noCache))headers.set(name,value);
@@ -553,11 +551,11 @@ return {async fetch(request,env){
     headers.set('permissions-policy','camera=(), microphone=(), geolocation=()');
     return new Response(page.body,{status:page.status,headers});
   }
-  if (nav&&path==='/'&&url.origin===ownerOrigin) return redirect(publicSite);
+  if (nav&&path==='/'&&isAdminOrigin(url.origin)) return redirect(url.origin===adminWebsite?'/login/':publicSite);
   const dashboard=['/dashboard','/dashboard/','/dashboard/index.html'].includes(path);
   const login=['/login','/login/','/login/index.html','/admin.html','/admin','/admin/'].includes(path);
   const site=['/site','/site/','/site/index.html'].includes(path);
-  if (nav&&(dashboard||site)&&url.origin===ownerOrigin&&env.AGRY_OWNER_SESSION_MODE!=='sdk-attach') {
+  if (nav&&(dashboard||site)&&isAdminOrigin(url.origin)&&env.AGRY_OWNER_SESSION_MODE!=='sdk-attach') {
     let session=null;
     try {
       if (env.AGRY_OWNER_SESSION_ENABLE==='1') {
@@ -581,10 +579,10 @@ return {async fetch(request,env){
   const mediaBlob=env.AGRY_OWNER_MEDIA_ENABLE==='1'?' blob:':'';
   headers.set('content-security-policy',
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"+mediaBlob+"; font-src 'self'; connect-src "+connect+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'none'");
-  if(site)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src https://mamukhwana.github.io');
+  if(site)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src '+publicOrigin);
   else{
-    const sources=[...(env.AGRY_OWNER_LAYOUT_ENABLE==='1'?[ownerOrigin+'/builder-preview.html']:[]),
-      ...(env.AGRY_OWNER_ASSEMBLY_ENABLE==='1'?[ownerOrigin+'/page-preview/']:[])];
+    const sources=[...(env.AGRY_OWNER_LAYOUT_ENABLE==='1'?[url.origin+'/builder-preview.html']:[]),
+      ...(env.AGRY_OWNER_ASSEMBLY_ENABLE==='1'?[url.origin+'/page-preview/']:[])];
     if(sources.length)headers.set('content-security-policy',headers.get('content-security-policy')+'; frame-src '+sources.join(' '));
   }
   return new Response(page.body,{status:page.status,headers});
