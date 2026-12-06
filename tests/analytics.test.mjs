@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analyticsAvailable, createAnalytics} from '../src/analytics.mjs';
+import {startTag} from '../public/analytics-frame.js';
 
 const id = 'G-TEST012345';
 const origin = 'https://agrydev.co.za';
@@ -19,7 +20,12 @@ test('analytics runs only on standalone public pages on the live origin with a s
 
 test('one tag sends one sanitized view per navigation, including CMS detail changes', () => {
   const scripts = [];
-  const frame = {document: {head: {append: node => scripts.push(node)}, createElement: () => ({})}};
+  let initialLocation;
+  const frame = {
+    history: {replaceState: (_state, _title, url) => { initialLocation = url; }},
+    document: {head: {append: node => scripts.push(node)}, createElement: () => ({})},
+  };
+  frame.startAgryAnalytics = stream => startTag(frame, stream);
   const tracker = createAnalytics(frame, id);
   for (const scope of ['home', 'home', 'camps', 'post:private-slug', 'post:other-slug', 'unknown']) {
     tracker.view(scope);
@@ -27,10 +33,13 @@ test('one tag sends one sanitized view per navigation, including CMS detail chan
   const events = frame.dataLayer.filter(command => command[0] === 'event');
   assert.equal(scripts.length, 1);
   assert.equal(scripts[0].referrerPolicy, 'no-referrer');
-  assert.equal(frame.dataLayer.find(command => command[0] === 'config')[2].send_page_view, false);
-  assert.deepEqual(events.map(event => event[2].page_location), ['/', '/camps/', '/read/', '/read/'].map(path => origin + path));
-  assert.equal(events[0][2].page_referrer, '');
-  assert.equal(events[1][2].page_referrer, origin + '/');
+  assert.equal(initialLocation, origin + '/');
+  assert.equal(frame.document.title, 'Home & Ecosystem');
+  const config = frame.dataLayer.filter(command => command[0] === 'config');
+  assert.equal(config.length, 1);
+  assert.equal(config[0][2].page_location, initialLocation);
+  assert.deepEqual(events.map(event => event[2].page_location), ['/camps/', '/read/', '/read/'].map(path => origin + path));
+  assert.equal(events[0][2].page_referrer, origin + '/');
   assert.doesNotMatch(JSON.stringify(frame.dataLayer), /private-slug|other-slug|unknown/);
   tracker.stop();
   assert.equal(frame['ga-disable-' + id], true);

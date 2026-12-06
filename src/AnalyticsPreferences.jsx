@@ -41,6 +41,7 @@ function PublicPreferences({scope}) {
   }
 
   useEffect(() => {
+    if (storedChoice() === 'denied') clearAnalyticsCookies(document, id);
     function sync() {
       const next = storedChoice();
       if (next !== 'granted') stop();
@@ -86,7 +87,9 @@ function PublicPreferences({scope}) {
       </section>, document.body)}
     {choice === 'granted' && <iframe hidden title="Website analytics" referrerPolicy="no-referrer"
       src="/analytics-frame.html" onLoad={event => {
-        tracker.current = createAnalytics(event.currentTarget.contentWindow, id);
+        const frame = event.currentTarget.contentWindow;
+        if (typeof frame.startAgryAnalytics !== 'function') return;
+        tracker.current = createAnalytics(frame, id);
         tracker.current.view(scope);
       }} />}
   </>;

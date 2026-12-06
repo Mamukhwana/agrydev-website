@@ -25,49 +25,24 @@ export function analyticsPage(scope) {
 // Run the tag in an empty document. Form elements, outbound links, referring
 // URLs and the visible document's query string are absent from the tag's DOM.
 export function createAnalytics(frame, id) {
-  const doc = frame.document;
-  frame.dataLayer = [];
-  frame.gtag = function () { frame.dataLayer.push(arguments); };
-  frame.gtag('consent', 'default', {
-    analytics_storage: 'granted', ad_storage: 'denied',
-    ad_user_data: 'denied', ad_personalization: 'denied',
-  });
-  frame.gtag('js', new Date());
-
+  const tag = frame.startAgryAnalytics(id);
   let lastLocation = '';
   let lastScope = null;
-  let configured = false;
   return {
     view(scope) {
       const page = analyticsPage(scope);
       if (!page || scope === lastScope) return;
-      const fields = {...page, page_referrer: lastLocation};
-      frame.gtag('set', fields);
-      if (!configured) {
-        frame.gtag('config', id, {
-          ...fields, send_page_view: false, cookie_domain: 'none',
-          allow_google_signals: false, allow_ad_personalization_signals: false,
-        });
-        const script = doc.createElement('script');
-        script.async = true;
-        script.referrerPolicy = 'no-referrer';
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
-        doc.head.append(script);
-        configured = true;
-      }
-      frame.gtag('event', 'page_view', {...fields, send_to: id});
+      tag.view(page.page_location, page.page_title, lastLocation);
       lastScope = scope;
       lastLocation = page.page_location;
     },
-    stop() {
-      frame['ga-disable-' + id] = true;
-      frame.dataLayer.length = 0;
-    },
+    stop: () => tag.stop(),
   };
 }
 
 export function clearAnalyticsCookies(doc, id) {
   for (const name of ['_ga', '_ga_' + id.slice(2)]) {
     doc.cookie = name + '=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+    doc.cookie = name + '=; Domain=agrydev.co.za; Path=/; Max-Age=0; Secure; SameSite=Lax';
   }
 }
