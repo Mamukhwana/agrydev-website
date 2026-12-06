@@ -3,7 +3,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createClient} from '@supabase/supabase-js';
 import {ArrowLeft,ArrowRight,Check,ChevronRight,FileText,LockKeyhole,LogOut,RefreshCw,ShieldCheck,Users,X} from 'lucide-react';
-import {clearReloadProof,loadReloadProof,saveReloadProof} from './refresh-vault.js';
+import {createSessionStorage} from './session-storage.mjs';
+import {clearReloadProof,loadReloadProof} from './refresh-vault.js';
 import '../fonts.css';
 import './style.css';
 import {nav,Overview,PlanningPage,publicSite,subtitles} from './WorkspacePages.jsx';
@@ -56,9 +57,24 @@ const cookieClient={rpc(name,input){return {abortSignal:async signal=>{
   const reply=await ownerRequest(rpcCalls[name],input,{signal});
   return reply.ok?{data:reply.data.data}:{error:{status:reply.status},status:reply.status};
 }};}};
+const sessionStore=sdkAttach?createSessionStorage():null;
+// This flag contains no credentials. It prevents a previous short-lived cookie
+// from reopening the workspace after the new persistent session was signed out.
+const sessionModeKey='agry.workspace.session-mode.v2';
+function sessionMode(){try{return localStorage.getItem(sessionModeKey);}catch{return null;}}
+function setSessionMode(value){try{localStorage.setItem(sessionModeKey,value);}catch{}}
+function changeAccount(operation){
+  if(sdkAttach&&navigator.locks)return navigator.locks.request('agry-workspace-change-account',operation);
+  return operation();
+}
+function sessionDenied(error){
+  return authError(error)||['refresh_token_not_found','refresh_token_already_used','session_not_found','bad_jwt','user_not_found'].includes(error?.code);
+}
 const sdkClient=enabled&&!cookieSession ? createClient(url,key,{
-  auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'},
-  global:{fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})}
+  auth:{persistSession:sdkAttach,autoRefreshToken:sdkAttach,detectSessionInUrl:false,flowType:'pkce',
+    ...(sdkAttach?{storage:sessionStore,storageKey:'agry-workspace-auth-v2'}:{})},
+  global:{fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+    ...(String(resource).includes('/auth/v1/logout')?{signal:AbortSignal.timeout(6000)}:{})})}
 }) : null;
 
 const types={contact:'Contact',registration:'Registration',partnership:'Partnership'};
@@ -254,34 +270,37 @@ function App(){
    const route=phase==='inbox'?'/dashboard/':'/login/';
    if(window.location.pathname!==route)window.history.replaceState(null,'',route);
  },[phase]);
- const sdkHeld=useRef(false),tabProof=useRef(null);
+ const sdkHeld=useRef(false),activeUser=useRef(null),tabProof=useRef(null);
  const [proofClient,setProofClient]=useState(null);
  const [edgeWorkspace,setEdgeWorkspace]=useState(cookieSession);
- const epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
+ const working=useRef(false);working.current=busy;
+ const restoreVersion=useRef(0),epoch=useRef(0),expiry=useRef(0),last=useRef(Date.now()),locked=useRef(false),heading=useRef(null);
  const lock=React.useCallback((why='')=>{
    epoch.current++;locked.current=true;expiry.current=0;invitation.current=null;setRole(null);setFactor(null);setPhase('login');setBusy(true);setError('');setMessage(why);
    if(sdkAttach){
-     const hadSdk=sdkHeld.current, proof=tabProof.current;
-     sdkHeld.current=false;tabProof.current=null;setProofClient(null);setEdgeWorkspace(false);
-     void clearReloadProof();
-     const remote=ownerRequest('signout',{}, {keepalive:true,signal:AbortSignal.timeout(3000)})
-       .catch(()=>null);
-     const sdkSignout=hadSdk?Promise.race([
-       sdkClient.auth.signOut({scope:'local'}).then(r=>!r.error).catch(()=>false),
-       new Promise(resolve=>setTimeout(()=>resolve(false),2200)),
-     ]):proof?fetch(url+'/auth/v1/logout?scope=local',{
-       method:'POST',headers:{apikey:key,authorization:'Bearer '+proof.token},
-       credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)
-     }).then(r=>r.ok).catch(()=>false):Promise.resolve(false);
-     void Promise.all([remote,sdkSignout]).then(([result,revoked])=>{
-       const wasCleared=result?.data?.phase==='login';
-       if(!wasCleared&&!revoked)setMessage('This view is signed out, but server sign-out could not be confirmed.');
-       if(hadSdk&&!revoked){
-         // Discard any unresolved in-memory SDK credentials, without restoring
-         // from this view. On the next page the server still checks its cookie.
-         window.location.replace('/login/');
-       }else directRoute('/login/');
-     }).finally(()=>{locked.current=false;setBusy(false);});
+     const endSession=async()=>{
+       const legacyProof=tabProof.current;
+       const hadSdk=sdkHeld.current;
+       const signoutId='signed-out:'+crypto.randomUUID();
+       setSessionMode(signoutId);
+       activeUser.current=null;sdkHeld.current=false;tabProof.current=null;setProofClient(null);setEdgeWorkspace(false);
+       await clearReloadProof();
+       const [provider,edge]=await Promise.allSettled([
+         legacyProof&&!hadSdk?
+           fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:key,authorization:'Bearer '+legacyProof.token},
+             credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)})
+             .then(r=>({error:!r.ok})):
+           sdkClient.auth.signOut({scope:'local'}),
+         ownerRequest('signout',{}, {keepalive:true,signal:AbortSignal.timeout(6000)})
+       ]);
+       if(sessionMode()===signoutId || !sessionMode())await sessionStore.clear();
+       if(provider.status==='rejected'||provider.value.error||
+          (!hadSdk&&!legacyProof&&(edge.status!=='fulfilled'||!edge.value.data?.revoked))){
+         setMessage('Signed out on this browser. Server sign-out could not be confirmed.');
+       }
+     };
+     void changeAccount(endSession).catch(()=>setMessage('Could not finish signing out. Check your connection and try again.'))
+       .finally(()=>{directRoute('/login/');locked.current=false;setBusy(false);});
      return;
    }
    if(cookieSession){
@@ -313,7 +332,7 @@ function App(){
    if(phase==='login'||phase==='bootstrap')return;
    const activity=()=>{last.current=Date.now();};
    const timer=setInterval(()=>{
-     if(Date.now()-last.current>=idleMs|| (expiry.current>0&&Date.now()>=expiry.current)){
+     if(!(sdkAttach&&sdkHeld.current)&&(Date.now()-last.current>=idleMs|| (expiry.current>0&&Date.now()>=expiry.current))){
        clearInterval(timer);lock('Your workspace locked. Sign in to continue.');
      }
    },5000);
@@ -325,7 +344,9 @@ function App(){
     window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
  },[phase,lock]);
 
- const restore=React.useCallback(async signal=>{
+ const restore=React.useCallback(async (signal,background=false)=>{
+   const generation=epoch.current,version=++restoreVersion.current;
+   const current=()=>!signal?.aborted&&generation===epoch.current&&version===restoreVersion.current&&!locked.current;
    const siteRequested=['/site','/site/','/site/index.html'].includes(window.location.pathname);
    function openWorkspace(memberRole){
      const site=siteRequested&&memberRole==='owner';
@@ -333,11 +354,60 @@ function App(){
      if(!directRoute(site?'/site/':'/dashboard/'))setPhase(site?'website':'inbox');
    }
    if(!edgeEnabled||!enabled||invitation.current)return;
-   setPhase('bootstrap');setError('');setMessage('');
+   if(!current())return;
+   if(!background){setPhase('bootstrap');setError('');setMessage('');}
+   const showLogin=()=>{
+     sdkHeld.current=false;activeUser.current=null;setRole(null);setFactor(null);
+     if(siteRequested){window.location.replace(publicSite);return;}
+     directRoute('/login/');setPhase('login');
+   };
+   if(sdkAttach){
+     try{
+       if(sessionMode()?.startsWith('signed-out:')){showLogin();return;}
+       const {data,error}=await sdkClient.auth.getSession();
+       if(!current())return;
+       if(error){
+         if(sessionDenied(error)){lock('Your saved session ended. Sign in to continue.');return;}
+         throw error;
+       }
+       if(data.session){
+         const session=data.session;
+         if(activeUser.current&&activeUser.current!==session.user.id)setRole(null);
+         sdkHeld.current=true;activeUser.current=session.user.id;
+         setSessionMode('current');
+         const level=await sdkClient.auth.mfa.getAuthenticatorAssuranceLevel();
+         if(!current())return;
+         if(level.error){
+           if(sessionDenied(level.error)){lock('Your saved session ended. Sign in to continue.');return;}
+           throw level.error;
+         }
+         if(level.data?.currentLevel==='aal1'){
+           setRole(null);directRoute('/login/');await beginMfa(current);return;
+         }
+         const access=await sdkClient.rpc('agry_workspace_role')
+           .abortSignal(AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(12000)]));
+         if(!current())return;
+         if(access.error){
+           if(authError(access.error)||[401,403].includes(access.status))lock('Your workspace access changed. Sign in to continue.');
+           else throw access.error;
+           return;
+         }
+         if(!validRole(access.data)){lock('This account does not have access to the workspace.');return;}
+         expiry.current=0;tabProof.current=null;setProofClient(null);setEdgeWorkspace(false);setError('');
+         openWorkspace(access.data);return;
+       }
+       if(sessionMode()){showLogin();return;}
+       // A browser still running the previous release may only have its short
+       // cookie or same-tab proof. Honor its remaining lifetime once.
+     }catch{
+       if(current()){setPhase('bootstrap');setError('Could not check your saved session. Check your connection and try again.');}
+       return;
+     }
+   }
    try{
      const edgeSignal=sdkAttach?AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]):signal;
      const reply=await ownerRequest('session',{}, {signal:edgeSignal});
-     if(signal?.aborted)return;
+     if(!current())return;
      if(reply.status===401&&!sdkAttach){if(!directRoute('/login/'))setPhase('login');return;}
      if(!reply.ok||!(sdkAttach?['inbox']:['start','challenge','inbox']).includes(reply.data.phase))throw Error();
      if(reply.data.phase==='inbox'){
@@ -348,20 +418,20 @@ function App(){
      }
      if(!directRoute('/login/'))setPhase(reply.data.phase);
    }catch{
-     if(!signal?.aborted){
+     if(current()){
        if(sdkAttach){
          setEdgeWorkspace(false);
          let proof;
          try{
            proof=await loadReloadProof();
-           if(signal?.aborted)return;
+           if(!current())return;
            if(proof){
              const restored=createClient(url,key,{accessToken:async()=>proof.token,global:{
                fetch:(resource,options)=>fetch(resource,{...options,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
              }});
              const allowed=await restored.rpc('agry_workspace_role')
                .abortSignal(AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(11000)]));
-             if(signal?.aborted)return;
+             if(!current())return;
              if(!allowed.error&&validRole(allowed.data)&&proof.expires>Date.now()){
                tabProof.current=proof;setProofClient(restored);expiry.current=proof.expires;last.current=Date.now();
                openWorkspace(allowed.data);return;
@@ -373,11 +443,11 @@ function App(){
              }
            }
          }catch{
-           if(!signal?.aborted&&proof?.expires>Date.now()){
+           if(current()&&proof?.expires>Date.now()){
              setError('Could not check your workspace session. Try again.');return;
            }
          }
-         if(signal?.aborted)return;
+         if(!current())return;
          if(siteRequested){
            window.location.replace(publicSite);return;
          }
@@ -393,6 +463,37 @@ function App(){
    void restore(ctrl.signal);
    return ()=>ctrl.abort();
  },[restore]);
+ // Provider auth events also arrive from other tabs. Defer work outside the
+ // SDK callback so refreshing a token cannot block another auth operation.
+ useEffect(()=>{
+   if(!sdkAttach||!sdkClient)return;
+   const controller=new AbortController();
+   let queued;
+   const privateView=phase==='inbox'||phase==='website';
+   const invalidate=()=>{
+     if(locked.current||invitation.current)return;
+     epoch.current++;sdkHeld.current=false;activeUser.current=null;tabProof.current=null;
+     setProofClient(null);setEdgeWorkspace(false);setRole(null);setFactor(null);setBusy(false);
+     setError('');setMessage('');directRoute('/login/');setPhase('login');
+   };
+   const recheck=()=>{
+     if(working.current||locked.current||invitation.current||phase==='bootstrap')return;
+     if(!privateView&&sessionMode()!=='current')return;
+     if(privateView&&!sdkHeld.current)return;
+     clearTimeout(queued);
+     queued=setTimeout(()=>void restore(controller.signal,true),0);
+   };
+   const subscription=sdkClient.auth.onAuthStateChange((event,session)=>{
+     if(event==='SIGNED_OUT'&&sdkHeld.current){invalidate();return;}
+     if(event==='MFA_CHALLENGE_VERIFIED'||event==='TOKEN_REFRESHED'||(event==='SIGNED_IN'&&session?.user.id!==activeUser.current))recheck();
+   }).data.subscription;
+   const visible=()=>{if(document.visibilityState==='visible')recheck();};
+   const otherTab=event=>{if(event.key===sessionModeKey&&event.newValue?.startsWith('signed-out:'))invalidate();};
+   window.addEventListener('storage',otherTab);
+   document.addEventListener('visibilitychange',visible);
+   return ()=>{controller.abort();clearTimeout(queued);subscription.unsubscribe();
+     window.removeEventListener('storage',otherTab);document.removeEventListener('visibilitychange',visible);};
+ },[phase,restore]);
  const remember=s=>{if(s?.expires_at)expiry.current=s.expires_at*1000;last.current=Date.now();};
  async function step(fn,failure,{endSession=false}={}){
    if(busy||locked.current)return;
@@ -406,6 +507,7 @@ function App(){
  async function beginMfa(valid){
    const access=await sdkClient.rpc('agry_may_enroll_workspace_mfa');
    if(!valid())return;
+   if(access.error&&!authError(access.error)&&![401,403].includes(access.status))throw access.error;
    if(access.error||access.data!==true){lock('This account does not have access to the workspace.');return;}
    const factors=await sdkClient.auth.mfa.listFactors();
    if(!valid())return;if(factors.error)throw Error();
@@ -414,7 +516,8 @@ function App(){
    else setPhase('start');
  }
  function signIn(email,password){
-   return step(async valid=>{
+   return step(valid=>changeAccount(async()=>{
+     if(!valid())return;
      if(cookieSession){
        const reply=await ownerRequest('login',{email,password});
        if(!valid())return;
@@ -423,17 +526,22 @@ function App(){
      }
      const {data,error:e}=await sdkClient.auth.signInWithPassword({email,password});
      if(!valid())return;if(e||!data.session)throw Error();
-     sdkHeld.current=true;remember(data.session);
-     await beginMfa(valid);
-   },'Could not open the workspace. Check your sign-in details and connection, then try again.',{endSession:true});
+     sdkHeld.current=true;activeUser.current=data.session.user.id;if(sdkAttach)setSessionMode('current');remember(data.session);
+     try{await beginMfa(valid);}catch(problem){
+       if(!sdkAttach)throw problem;
+       if(valid()){setPhase('bootstrap');setError('Could not check your saved session. Check your connection and try again.');}
+     }
+   }),'Could not open the workspace. Check your sign-in details and connection, then try again.');
  }
  function acceptInvitation(input){
-   return step(async valid=>{
+   return step(valid=>changeAccount(async()=>{
+     if(!valid())return;
      const flow=invitation.current;
      if(!flow?.ticket||!sdkClient)return;
      if(sdkAttach&&!flow.prepared){
        // A recipient may open their link in a browser previously used by the owner.
        await clearReloadProof();
+       await sdkClient.auth.signOut({scope:'local'});
        const signedOut=await ownerRequest('signout',{}, {signal:AbortSignal.timeout(10000)});
        if(!valid())return;
        if(signedOut.data?.phase!=='login'&&signedOut.status!==404)throw Error();
@@ -441,7 +549,7 @@ function App(){
      }
      try{
        await completeInvitation(flow,sdkClient,input,valid,session=>{
-         sdkHeld.current=true;
+         sdkHeld.current=true;activeUser.current=session.user.id;if(sdkAttach)setSessionMode('current');
          remember(session);
        });
      }catch(problem){
@@ -451,7 +559,7 @@ function App(){
      if(!valid()||flow.stage!=='mfa')return;
      await beginMfa(valid);
      if(valid())invitation.current=null;
-   },'Could not complete setup. Check your connection and continue in this tab.');
+   }),'Could not complete setup. Check your connection and continue in this tab.');
  }
  function enroll(){
    return step(async valid=>{
@@ -485,55 +593,51 @@ function App(){
      if(!valid())return;if(e)throw Error();
      const [level,session]=await Promise.all([sdkClient.auth.mfa.getAuthenticatorAssuranceLevel(),sdkClient.auth.getSession()]);
      if(!valid())return;
+     if(sdkAttach&&(level.error||session.error)&&!sessionDenied(level.error||session.error)){
+       setPhase('bootstrap');setError('Could not check your saved session. Check your connection and try again.');return;
+     }
      if(level.error||level.data?.currentLevel!=='aal2'||session.error||!session.data.session){
        lock('Two-step verification could not be checked. Sign in to try again.');return;
      }
      const access=await sdkClient.rpc('agry_workspace_role');
      if(!valid())return;
+     if(sdkAttach&&access.error&&!authError(access.error)&&![401,403].includes(access.status)){
+       setPhase('bootstrap');setError('Could not check your saved session. Check your connection and try again.');return;
+     }
      if(access.error||!validRole(access.data)){lock('Could not verify workspace access. Sign in to try again.');return;}
      let memberRole=access.data;
-     let attachedExpiry;
      if(sdkAttach){
-       // Save a time-bounded, encrypted same-tab fallback after current owner MFA.
-       try{await saveReloadProof(session.data.session.access_token,session.data.session.expires_at*1000);}catch{}
-       if(!valid()){void clearReloadProof();return;}
-       // Only the already-verified access JWT is sent; never the password,
-       // authenticator code or refresh token. A failure leaves SDK MFA intact.
+       // The optional gateway needs only the access token. Supabase handles
+       // token rotation using the persistent browser session.
        try{
          const attached=await ownerRequest('attach',{accessToken:session.data.session.access_token},
-           {signal:AbortSignal.timeout(11000)});
-         if(attached.ok&&attached.data.phase==='inbox'&&validRole(attached.data.role)&&Number.isInteger(attached.data.expires)){
-           attachedExpiry=attached.data.expires*1000;
-           memberRole=attached.data.role;
-         }else if(attached.status===401||attached.status===403){
-           if(valid())lock('Your workspace access changed. Sign in to continue.');
-           return;
+           {signal:AbortSignal.timeout(5000)});
+         if(!valid())return;
+         if(attached.status===401||attached.status===403){
+           lock('Your workspace access changed. Sign in to continue.');return;
          }
-         if(!attachedExpiry&&valid())setMessage('Signed in. This browser session could not be saved for refresh.');
-       }catch{
-         if(valid())setMessage('Signed in. This browser session could not be saved for refresh.');
-       }
+         if(attached.ok&&validRole(attached.data.role))memberRole=attached.data.role;
+       }catch{ /* Workspace RPCs can use the verified SDK session directly. */ }
        if(!valid())return;
        setEdgeWorkspace(false);directRoute('/dashboard/');
      }
      remember(session.data.session);
-     if(attachedExpiry)expiry.current=attachedExpiry;
      setRole(memberRole);setFactor(null);setPhase('inbox');
    },'That code could not be verified. Check your authenticator and try the next code.');
  }
  const getMediaAccessToken=React.useCallback(async()=>{
-   if(!sdkAttach||phase!=='inbox'||locked.current||expiry.current<=Date.now())return null;
+   if(!sdkAttach||phase!=='inbox'||locked.current)return null;
    const proof=tabProof.current;
    if(proof?.expires>Date.now())return proof.token;
    if(!sdkHeld.current)return null;
    const generation=epoch.current;
    const {data,error}=await sdkClient.auth.getSession();
-   if(error||generation!==epoch.current||locked.current||expiry.current<=Date.now())return null;
+   if(error||generation!==epoch.current||locked.current)return null;
    const session=data?.session;
    return session?.expires_at*1000>Date.now()&&typeof session.access_token==='string'?session.access_token:null;
  },[phase]);
  if(!enabled)return <main className="gate"><section className="gate-card"><Brand/><h1>Workspace unavailable</h1><p>The owner workspace is not enabled.</p></section></main>;
- if(phase==='bootstrap')return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
+ if(phase==='bootstrap'||(['inbox','website'].includes(phase)&&!validRole(role)))return <main className="gate"><section className="gate-card"><Brand/><h1>Checking your session</h1>
    <Notice error={error}/>{error&&<Action type="button" onClick={()=>void restore()}>Try again</Action>}</section></main>;
  if(phase==='website'&&role==='owner')return <OwnerSite onSignOut={()=>lock('You signed out of the workspace.')}/>;
  if(phase==='inbox'&&validRole(role))return <Workspace key={role} role={role} client={edgeWorkspace?cookieClient:(proofClient||sdkClient)} getMediaAccessToken={getMediaAccessToken} onLock={lock} onSignOut={()=>lock('You signed out of the workspace.')}/>;
