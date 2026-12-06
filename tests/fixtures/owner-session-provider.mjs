@@ -11,7 +11,7 @@ export const environment={
   AGRY_OWNER_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture_abcdefghijklmnopqrst',
 };
 export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,contentRpc=null,layoutRpc=null,cmsRpc=null,assemblyRpc=null}={}){
-  const f={now:providersNow,verified,member:true,revocationWorks:true,providerSession:true,calls:[],
+  const f={now:providersNow,verified,role:'owner',member:true,revocationWorks:true,providerSession:true,calls:[],
     factorActive:true,expectedSession:session,badMetrics:false};
   const token=(aal,id=owner,sid=session)=>{
     const b=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -47,7 +47,7 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
     const user=()=>({id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',
       app_metadata:{},user_metadata:{},factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
     if(p==='/auth/v1/user')return reply(user());
-    if(p.endsWith('agry_may_enroll_owner_mfa'))return reply(f.member);
+    if(p.endsWith('agry_may_enroll_workspace_mfa'))return reply(f.member);
     if(p==='/auth/v1/factors')return reply({id:factor,
       totp:{secret:'ABCDEFGHIJKLMNOPQRSTUVWX',qr_code:'<svg xmlns="http://www.w3.org/2000/svg"></svg>'}});
     if(p.endsWith('/challenge'))return reply({id:challenge});
@@ -59,6 +59,14 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true,
         token_type:'bearer',expires_in:3600,user:user()});
     }
     if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
+    if(p.endsWith('/agry_workspace_role'))return reply(f.role);
+    const cmsRead=p.endsWith('agry_owner_cms_list')||p.endsWith('agry_owner_cms_read');
+    const cmsEdit=p.endsWith('agry_owner_cms_create')||p.endsWith('agry_owner_cms_save');
+    if(f.role!=='owner'&&!cmsRead&&!(f.role==='editor'&&cmsEdit))return reply({code:'42501'},403);
+    if(p==='/rest/v1/rpc/agry_team_list')return reply([{id:owner,email:'owner@example.invalid',role:'owner',active:true,status:'active'}]);
+    if(p==='/rest/v1/rpc/agry_team_set_role'||p==='/rest/v1/rpc/agry_team_revoke')return new Response(null,{status:204});
+    if(p==='/functions/v1/agry-team-invite')return reply({url:'https://admin.agrydev.co.za/login/#ticket='+challenge,expiresAt:'2026-12-06T12:15:00Z'});
+
     if(p.startsWith('/rest/v1/rpc/agry_owner_assembly_')&&assemblyRpc){
       if(!claims)return reply({},401);
       try{return reply(await assemblyRpc(p.split('_').at(-1),data,claims));}

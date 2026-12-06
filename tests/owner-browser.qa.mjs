@@ -45,12 +45,16 @@ async function scenario({existing=false,allowed=true,phone=false}={}){
    if(name==='/auth/v1/token')return finish(session('aal1',verified));
    if(name==='/auth/v1/user')return finish(user(verified));
    if(name==='/auth/v1/logout')return route.fulfill({status:204,headers:h});
-   if(name==='/rest/v1/rpc/agry_may_enroll_owner_mfa')return finish(allowed);
+   if(name==='/rest/v1/rpc/agry_may_enroll_workspace_mfa')return finish(allowed);
    if(name==='/auth/v1/factors')return finish({id:factor,type:'totp',totp:{secret:'FIXTURESYNTHETIC',qr_code:'<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="60" height="60"/></svg>'}});
    if(name.endsWith('/challenge'))return finish({id:'synthetic-challenge',type:'totp'});
    if(name.endsWith('/verify')){
      if(data.code!=='123456')return finish({msg:'fixture code rejected',code:'mfa_verification_failed'},422);
      verified=true;return finish(session('aal2',verified));
+   }
+   if(name==='/rest/v1/rpc/agry_workspace_role'){
+     if(deny||claims.aal!=='aal2'||!allowed)return finish({code:'42501',message:'Not allowed'},403);
+     return finish('owner');
    }
    if(name==='/rest/v1/rpc/agry_owner_overview_metrics'){
      if(deny||claims.aal!=='aal2'||!allowed)return finish({code:'42501',message:'Not allowed'},403);

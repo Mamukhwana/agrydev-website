@@ -1,0 +1,7 @@
+# PostgREST validates the current owner's JWT and live MFA session.
+[functions.agry-team-invite]
+verify_jwt = false
+
+# An invited recipient has no session yet. The function verifies the one-time ticket.
+[functions.agry-team-redeem]
+verify_jwt = false

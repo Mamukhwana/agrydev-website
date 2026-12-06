@@ -73,7 +73,7 @@ test('password-only cannot read, protected owner MFA survives repeated refresh a
   const cookie=getCookie(done);
   assert.ok(cookie&&!cookie.includes('fixture-only'));
   const matching=await done.json();
-  assert.deepEqual(matching,{phase:'inbox',expires:f.now+1200});
+  assert.deepEqual(matching,{phase:'inbox',expires:f.now+1200,role:'owner'});
   const count=f.calls.length;
   const sessions=await Promise.all([fetchFrom(f,'session',{},cookie),fetchFrom(f,'session',{},cookie)]);
   for(const r of sessions){
@@ -81,7 +81,7 @@ test('password-only cannot read, protected owner MFA survives repeated refresh a
     assert.equal(r.headers.get('set-cookie'),null);
     assert.match(r.headers.get('cache-control'),/no-store/);
   }
-  assert.ok(f.calls.slice(count).every(({p,aal})=>p.endsWith('agry_owner_inbox_page')&&aal==='aal2'));
+  assert.ok(f.calls.slice(count).every(({p,aal})=>p.endsWith('agry_workspace_role')&&aal==='aal2'));
   const index=await fetchFrom(f,'page',{p_limit:5},cookie);
   assert.deepEqual((await index.json()).data,[{kind:'contact',reference,received_at:'2026-11-27T12:00:00.000Z'}]);
   const detail=await fetchFrom(f,'detail',{p_reference:reference},cookie);
@@ -93,7 +93,7 @@ test('password-only cannot read, protected owner MFA survives repeated refresh a
   assert.equal((await fetchFrom(f,'session',{},cookie)).status,401);
 });
 
-test('enrolment is owner-only and only the same session may gain MFA access',async()=>{
+test('enrolment requires team membership and only the same session may gain MFA access',async()=>{
   const f=fixture({verified:false});
   const start=await login(f);
   assert.deepEqual(await start.json(),{phase:'start'});

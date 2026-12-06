@@ -51,7 +51,7 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
     const user=()=>({id:owner,aud:'authenticated',role:'authenticated',email:'owner@example.invalid',
       app_metadata:{},user_metadata:{},factors:f.verified?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
     if(p==='/auth/v1/user')return reply(user());
-    if(p.endsWith('agry_may_enroll_owner_mfa'))return reply(f.member);
+    if(p.endsWith('agry_may_enroll_workspace_mfa'))return reply(f.member);
     if(p==='/auth/v1/factors')return reply({id:factor,
       totp:{secret:'ABCDEFGHIJKLMNOPQRSTUVWX',qr_code:'<svg xmlns="http://www.w3.org/2000/svg"></svg>'}});
     if(p.endsWith('/challenge'))return reply({id:challenge});
@@ -63,6 +63,7 @@ export function fixture({providersNow=Math.floor(Date.now()/1000),verified=true}
         token_type:'bearer',expires_in:3600,user:user()});
     }
     if(!f.member||!f.factorActive||!f.verified||claims?.aal!=='aal2')return reply({code:'42501'},403);
+    if(p.endsWith('/agry_workspace_role'))return reply('owner');
     if(p.endsWith('agry_owner_overview_metrics')){
       assert.ok([7,30,90].includes(data.p_days));
       return reply({scope:'real-submissions-only',days:data.p_days,raw_identifier:'not-for-browser',
