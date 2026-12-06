@@ -1,4 +1,4 @@
-export const siteRoot='https://mamukhwana.github.io/agrydev-website/';
+export const siteRoot='https://agrydev.co.za/';
 export const settingsLabels={site:'Site defaults',home:'Home & Ecosystem',camps:'Youth Agri-Culture Camps',summit:'Agric Youth Culture Development Summit',corporate:'Corporate & ESD',pages:'More pages',blog:'Journal'};
 export const summaries={
  home:'Agrydev agribusiness ecosystem, youth programmes and Farmers Club.',

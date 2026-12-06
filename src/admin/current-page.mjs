@@ -1,4 +1,4 @@
-export const publicWebsite='https://mamukhwana.github.io/agrydev-website/';
+export {siteRoot as publicWebsite} from '../seo.mjs';
 export const adminWebsite='https://agrydev-owner-inbox.pages.dev';
 export const editablePages=['home','camps','summit','corporate'];
 export const isEditionPage=id=>editablePages.includes(id);
