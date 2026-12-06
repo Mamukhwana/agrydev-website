@@ -4,7 +4,7 @@ import PublicCms from './PublicCms.jsx';
 import PageAssembly from './PageAssembly.jsx';
 import {sectionOrder,normalizeAssembly} from './page-assembly.mjs';
 import {announceEdition,cmsRequest,cmsRoute,sectionLookup,publishedAssembly} from './agry-public-cms.mjs';
-import {adminWebsite} from './admin/current-page.mjs';
+import {ownerOrigins} from './admin/current-page.mjs';
 import './public-cms.css';
 import {ContactSection, EnquiryForm} from './EnquiryForms.jsx';
 import marketGarden from './assets/fieldframe-market-garden.webp';
@@ -602,8 +602,8 @@ export default function App({editor=null}={}) {
     const locationIdentity=dynamicRoute?.slug?dynamicRoute:dynamicRoute?null:{kind:'section',page:activePage};
     announceEdition(locationIdentity);
     const identify=e=>{
-      if(e.source===window.parent&&e.origin===adminWebsite&&e.data?.type==='agrydev.site-location.request.v1')
-        announceEdition(locationIdentity);
+      if(e.source===window.parent&&ownerOrigins.includes(e.origin)&&e.data?.type==='agrydev.site-location.request.v1')
+        announceEdition(locationIdentity,e.origin);
     };
     window.addEventListener('message',identify);
     return ()=>window.removeEventListener('message',identify);
@@ -1858,6 +1858,7 @@ export default function App({editor=null}={}) {
             <div className="fieldframe-footer-utilities">
               <p>West Tower, 2nd Floor, Nelson Mandela Square, Sandton</p>
               <RouteLink page="photo-credits" onNavigate={navigateToPage} active={activePage === 'photo-credits'}>Image attribution</RouteLink>
+              <a className="studio-route" href={localHref('login/')}>Owner sign in</a>
             </div>
           </div>
         </div>

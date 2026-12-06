@@ -1,5 +1,11 @@
 export {siteRoot as publicWebsite} from '../seo.mjs';
-export const adminWebsite='https://agrydev-owner-inbox.pages.dev';
+const legacyOwnerOrigin = 'https://agrydev-owner-inbox.pages.dev';
+export const ownerOrigins = ['https://admin.agrydev.co.za', legacyOwnerOrigin];
+export function configuredOwnerOrigin(value) {
+  if (!value) return legacyOwnerOrigin;
+  if (!ownerOrigins.includes(value)) throw new Error('Unrecognized AGRYDEV owner origin');
+  return value;
+}
 export const editablePages=['home','camps','summit','corporate'];
 export const isEditionPage=id=>editablePages.includes(id);
 const slug=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;

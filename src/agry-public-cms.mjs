@@ -1,4 +1,4 @@
-import {isCmsSlug,adminWebsite,isEditionPage} from './admin/current-page.mjs';
+import {isCmsSlug,configuredOwnerOrigin,ownerOrigins,isEditionPage} from './admin/current-page.mjs';
 
 export function cmsRoute(search){
  const p=new URLSearchParams(search);
@@ -8,8 +8,12 @@ export function cmsRoute(search){
   return {kind,slug:p.get(kind)};
  return null;
 }
-export function announceEdition(locationIdentity){
- if(window.parent!==window) window.parent.postMessage({type:'agrydev.site-location.v1',location:locationIdentity},adminWebsite);
+export function announceEdition(locationIdentity, parentOrigin=window.location.ancestorOrigins?.[0]){
+ if(window.parent===window)return;
+ const message={type:'agrydev.site-location.v1',location:locationIdentity};
+ for(const origin of ownerOrigins){
+  if(!parentOrigin||parentOrigin==='null'||parentOrigin===origin)window.parent.postMessage(message,origin);
+ }
 }
 export function cmsRequest(kind,slug,{signal}={}){
  const publishable=import.meta.env.VITE_AGRY_PUBLIC_CMS_PUBLISHABLE_KEY;
@@ -24,7 +28,8 @@ export function cmsRequest(kind,slug,{signal}={}){
    .then(async r=>{if(!r.ok)throw Error('Public content unavailable');const v=await r.json();if(!Array.isArray(v))throw Error();return v;});
  }
  const params=new URLSearchParams({kind,...(slug?{slug}:{})});
- return fetch(adminWebsite+'/public-cms?'+params,{signal,credentials:'omit',cache:'no-store',mode:'cors',referrerPolicy:'no-referrer',redirect:'error'})
+ const ownerOrigin=configuredOwnerOrigin(import.meta.env.VITE_AGRY_OWNER_ORIGIN);
+ return fetch(ownerOrigin+'/public-cms?'+params,{signal,credentials:'omit',cache:'no-store',mode:'cors',referrerPolicy:'no-referrer',redirect:'error'})
   .then(async r=>{if(!r.ok)throw Error('Public content unavailable');const v=await r.json();if(!Array.isArray(v?.data))throw Error();return v.data;});
 }
 export function sectionLookup(rows){
