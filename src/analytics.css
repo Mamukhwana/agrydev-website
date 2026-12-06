@@ -1,0 +1,46 @@
+.agry-analytics-trigger {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.agry-analytics-panel {
+  position: fixed;
+  z-index: 45;
+  inset: auto auto max(1rem, env(safe-area-inset-bottom)) 1rem;
+  box-sizing: border-box;
+  width: min(25rem, calc(100% - 2rem));
+  padding: 1.1rem 1.25rem;
+  color: #18362d;
+  background: #f6f6ed;
+  border: 1px solid #a7b8a8;
+  box-shadow: 0 4px 18px #0f3d2e24;
+  font: 400 .9rem/1.5 "DM Sans", Arial, sans-serif;
+  text-align: left;
+}
+
+.agry-analytics-panel h2 {
+  margin: 0 0 .25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.agry-analytics-panel p { margin: 0; }
+.agry-analytics-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
+.agry-analytics-actions button {
+  min-height: 2.75rem;
+  padding: .45rem 1rem;
+  border: 1px solid #0f3d2e;
+  color: #0f3d2e;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.agry-analytics-actions button:hover { background: #e1e9df; }
+.agry-analytics-actions button:focus-visible, .agry-analytics-trigger:focus-visible {
+  outline: 3px solid #be713b;
+  outline-offset: 3px;
+}

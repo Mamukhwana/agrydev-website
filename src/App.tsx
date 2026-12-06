@@ -1,6 +1,7 @@
 import {applySeo,cmsPaths,fetchSettings,nativePaths,readerPath,seo} from './seo.mjs';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import PublicCms from './PublicCms.jsx';
+import AnalyticsPreferences from './AnalyticsPreferences.jsx';
 import PageAssembly from './PageAssembly.jsx';
 import {sectionOrder,normalizeAssembly} from './page-assembly.mjs';
 import {announceEdition,cmsRequest,cmsRoute,sectionLookup,publishedAssembly} from './agry-public-cms.mjs';
@@ -1863,6 +1864,7 @@ export default function App({editor=null}={}) {
               <p>West Tower, 2nd Floor, Nelson Mandela Square, Sandton</p>
               <RouteLink page="photo-credits" onNavigate={navigateToPage} active={activePage === 'photo-credits'}>Image attribution</RouteLink>
               <a className="studio-route" href={localHref('login/')}>Owner sign in</a>
+              {!editor && <AnalyticsPreferences scope={seoScope} />}
             </div>
           </div>
         </div>

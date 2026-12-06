@@ -17,6 +17,12 @@ npm run build
 
 GitHub Actions builds and deploys `dist` to GitHub Pages on pushes to `main`. The existing Pages URL uses hash routes: `#/home`, `#/camps`, `#/summit`, and `#/corporate`.
 
+## Google Analytics
+
+Use the GA4 Web stream for `https://agrydev.co.za`. Switch off Enhanced measurement in its stream settings to keep automatic history, form, search and outbound-link tracking disabled. Set the GitHub Actions repository variable `AGRY_GA4_MEASUREMENT_ID` to the public `G-…` stream ID and deploy. An empty ID leaves analytics disabled.
+
+Visitors can allow or decline analytics and change their choice through **Analytics settings** in the footer. After consent the site sends page views with fixed editorial titles and addresses. CMS detail views are grouped under `/read/`. The owner dashboard and editor previews are excluded.
+
 ## Contact and content
 
 GitHub Pages serves a static site. Application and partnership actions open an accessible contact dialog with the appropriate existing AGRYDEV email link. They do not collect personal information, submit an application, reserve a pass, or generate a receipt. The site’s programme copy, dates, statistics, and contact details are carried over as supplied.

@@ -26,6 +26,7 @@ jobs:
       - run: npm run build
         env:
           VITE_AGRY_OWNER_ORIGIN: ${{ vars.AGRY_OWNER_ORIGIN }}
+          VITE_AGRY_GA4_MEASUREMENT_ID: ${{ vars.AGRY_GA4_MEASUREMENT_ID }}
           VITE_AGRY_SUBMISSIONS_URL: ${{ vars.AGRY_SUBMISSIONS_URL }}
           VITE_AGRY_TURNSTILE_SITE_KEY: ${{ vars.AGRY_TURNSTILE_SITE_KEY }}
           VITE_AGRY_PUBLIC_CMS_ENABLE: '1'
