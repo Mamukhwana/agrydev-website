@@ -13,7 +13,8 @@ const publishable = /^sb_publishable_[A-Za-z0-9_-]{15,}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8',{fatal:true});
-const limits = {"site-settings":4500,attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "assembly-read":100,"assembly-save":205120,"assembly-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
+const workspaceRoles = new Set(['owner', 'editor', 'reviewer']);
+const limits = {"team-list":2, "team-invite":512, "team-set-role":512, "team-revoke":128, "site-settings":4500,attach:2600, login:6144, session:2, enroll:2, verify:64, signout:2, page:512, detail:192, metrics:32, "section-release":240, "assembly-read":100,"assembly-save":205120,"assembly-release":240, "cms-list":100,"cms-read":120,"cms-create":900,"cms-save":65000,"cms-release":240, "layout-read":90, "layout-save":205120, "content-read":180, "content-save":6200, "content-prepare":240};
 const noCache = {
   'cache-control':'private, no-store, max-age=0',pragma:'no-cache',
   'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
@@ -235,7 +236,8 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         const code=typeof rawCode==='string'&&/^[A-Z0-9]{5}$/.test(rawCode)?rawCode:null;
         return {status:res.status,ok:res.ok,data,code};
       };
-      const eligibility=token=>upstream('POST','/rest/v1/rpc/agry_may_enroll_owner_mfa',token,{});
+      const eligibility=token=>upstream('POST','/rest/v1/rpc/agry_may_enroll_workspace_mfa',token,{});
+      const workspaceRole=token=>upstream('POST','/rest/v1/rpc/agry_workspace_role',token,{});
       const page=(token,params)=>upstream('POST','/rest/v1/rpc/agry_owner_inbox_page',token,params);
       const requestOwner=()=>openCookie(request,key,origin,now,attachMode);
       if(media){
@@ -261,7 +263,7 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
       }
       const input=await body(request,limits[op]);
       if (!input) return malformed();
-      const setOwner=async owner=>answer(200,{phase:owner.phase,...(owner.phase==='inbox'?{expires:owner.expires}:{} )},
+      const setOwner=async (owner,role)=>answer(200,{phase:owner.phase,...(owner.phase==='inbox'?{expires:owner.expires,role}:{} )},
         await seal(owner,key,origin));
       if(op==='attach'){
         if(!keys(input,'accessToken')||!validToken(input.accessToken))return malformed();
@@ -269,9 +271,10 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         if(!claims||claims.exp<=now) return denied(false);
         // Never grant authority based on unverified decoded claims. The only
         // authenticating action here is the provider/PostgREST protected RPC.
-        const allowed=await page(token,{p_limit:1});
+        const allowed=await workspaceRole(token);
         if(!allowed.ok)return authFault(allowed.status)?denied(false):unavailable();
-        return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
+        if(!workspaceRoles.has(allowed.data))return denied();
+        return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)},allowed.data);
       }
       if (op==='login'){
         if (!keys(input,'email','password')||typeof input.email!=='string'||input.email.length>254||
@@ -303,11 +306,11 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
       if (!session) return denied();
       if (op==='session'){
         if (!keys(input)) return malformed();
-        const check=session.phase==='inbox'?await page(session.token,{p_limit:1}):await eligibility(session.token);
+        const check=session.phase==='inbox'?await workspaceRole(session.token):await eligibility(session.token);
         if (!check.ok) return authFault(check.status)?denied():unavailable();
-        if (session.phase!=='inbox'&&check.data!==true) return denied();
+        if (session.phase==='inbox'?!workspaceRoles.has(check.data):check.data!==true) return denied();
         return answer(200,{phase:session.phase,
-          ...(session.phase==='inbox'?{expires:session.expires}:{})});
+          ...(session.phase==='inbox'?{expires:session.expires,role:check.data}:{})});
       }
       if (op==='enroll'){
         if (session.phase!=='start'||!keys(input)) return malformed();
@@ -340,11 +343,36 @@ export function createOwnerGateway({fetchProvider=fetch, clock=nowSeconds}={}) {
         const token=verify.data?.access_token;
         const claims=readAccess(token);
         if (!claims||claims.sub!==session.claims.sub||claims.session_id!==session.claims.session_id||claims.aal!=='aal2'||claims.exp<=now) return denied();
-        const gate=await page(token,{p_limit:1});
+        const gate=await workspaceRole(token);
         if (!gate.ok) return authFault(gate.status)?denied():unavailable();
-        return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)});
+        if(!workspaceRoles.has(gate.data))return denied();
+        return setOwner({phase:'inbox',factor:null,token,expires:Math.min(now+standardSeconds,claims.exp)},gate.data);
       }
       if (session.phase!=='inbox') return denied(false);
+      if(op.startsWith('team-')){
+        const invite=op==='team-invite';
+        const change=op==='team-set-role';
+        const expected=invite?['email','role']:change?['p_email','p_role']:op==='team-revoke'?['p_user_id']:[];
+        if(!keys(input,...expected))return malformed();
+        if(invite||change){
+          const email=invite?input.email:input.p_email;
+          const role=invite?input.role:input.p_role;
+          if(typeof email!=='string'||email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||
+            !['editor','reviewer'].includes(role))return malformed();
+        }
+        if(op==='team-revoke'&&!isRef(input.p_user_id))return malformed();
+        const path=invite?'/functions/v1/agry-team-invite':'/rest/v1/rpc/agry_team_'+{
+          'team-list':'list','team-set-role':'set_role','team-revoke':'revoke'
+        }[op];
+        const result=await upstream('POST',path,session.token,input,true);
+        if(!result.ok){
+          if(authFault(result.status))return answer(403,{error:'denied'});
+          if(result.status===429)return answer(429,{error:'try_later'});
+          if(result.status<500)return answer(result.status,{error:'team_request_failed'});
+          return unavailable();
+        }
+        return answer(200,{data:result.data});
+      }
       if(op==='site-settings'){
         if(env.AGRY_OWNER_CMS_ENABLE!=='1')return answer(404,{error:'not_found'});
         const mode=input.p_action;

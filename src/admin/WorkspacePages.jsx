@@ -32,7 +32,7 @@ export const subtitles={
  redirects:'Check existing website links and plan any required redirects.',
  inbox:'Review website enquiries and registrations. This inbox is read-only.',
  settings:'Manage site defaults and SEO for individual pages and posts.',
- analytics:'Connect verified website analytics before relying on any numbers here.',
+ analytics:'View traffic and search performance for agrydev.co.za.',
 };
 const desk=[
  ['pages','Page and announcement editing','Editors and draft publishing are not connected.'],
@@ -40,7 +40,7 @@ const desk=[
  ['cohorts','Programme dates','New intake dates and archive rules need approval.'],
  ['media','Upload and image library','Website photos are bundled; uploads are not enabled.'],
  ['redirects','URLs and redirects','No redirect registry is connected.'],
- ['analytics','Website analytics','No GA4 property is connected.'],
+ ['analytics','Website analytics','Open AGRYDEV’s Google Analytics and Search Console reports.'],
 ];
 function PublicLink({path,children}){
  return <a className="external" href={website(path)} target="_blank" rel="noopener noreferrer">{children}<ExternalLink size={15} aria-hidden="true"/></a>;
@@ -163,11 +163,7 @@ const nextSteps={
   'Record an approved replacement for each changed URL and configure redirects at the host.',
   'Verify search and bookmarked links, then check that redirects do not loop.',
  ],
- analytics:[
-  'Confirm the analytics property and who should be able to see it.',
-  'Agree a consent approach and what events can be collected. Never include form details in analytics.',
-  'Validate page traffic and submission events before showing verified statistics in this dashboard.',
- ],
+
 };
 export function PlanningPage({view,onNavigate}){
  const heading='Next steps';
@@ -180,7 +176,14 @@ export function PlanningPage({view,onNavigate}){
  </ul></Card>;
  if(view==='media')inventory=<Card title="Website image attribution" detail="Credits in this website release. This is not a file manager."><ul className="inventory media-inventory">{photoCredits.map(({title,source,Artist,LicenseShortName})=><li key={source}><div><strong>{title}</strong><p>{Artist} · {LicenseShortName}</p></div><a className="external" href={source} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={15} aria-hidden="true"/></a></li>)}</ul><div className="desk-foot"><PublicLink path="photo-credits">Open website attribution</PublicLink></div></Card>;
  if(view==='redirects')inventory=<Card title="Existing website URLs" detail="Public website pages on agrydev.co.za."><PublicPageList/></Card>;
- if(view==='analytics')inventory=<Card title="Analytics is not connected" detail="No sample charts, traffic or conversion figures are shown."><p className="card-note">The submission inbox contains records received by the site. It is not a traffic or conversion measurement tool.</p><div className="desk-foot"><button type="button" className="secondary" onClick={()=>onNavigate('inbox')}>Open actual submissions <ArrowRight size={16} aria-hidden="true"/></button></div></Card>;
+ if(view==='analytics')return <div className="dashboard-grid">
+   <Card title="Website traffic" detail="Open the AGRYDEV Website property to see visits from people who allow analytics.">
+     <a className="external" href="https://analytics.google.com/analytics/web/#/a418795970p567456743/realtime/overview" target="_blank" rel="noopener noreferrer">Open Google Analytics <ExternalLink size={16} aria-hidden="true"/></a>
+   </Card>
+   <Card title="Search performance" detail="Use Search Console to see search clicks, impressions and indexing for agrydev.co.za.">
+     <a className="external" href="https://search.google.com/search-console?resource_id=sc-domain%3Aagrydev.co.za" target="_blank" rel="noopener noreferrer">Open Search Console <ExternalLink size={16} aria-hidden="true"/></a>
+   </Card>
+ </div>;
  return <div className="dashboard-grid planning-grid">
    {inventory}
    <Card title={heading} detail="A release is required before this panel can manage the published site." action={<Status>Not connected</Status>}>
