@@ -112,8 +112,19 @@ try {
         ...(route.request().postData()?{body:route.request().postData()}:{}),redirect:'error'});
       return route.fulfill({status:reply.status,headers:{...Object.fromEntries(reply.headers),...cors},body:await reply.text()});
     }
-    if(u.origin==='https://agrydev.co.za'&&['/','/camps/'].includes(u.pathname))
-      return route.fulfill({contentType:'text/html',body:'<h1>Public AGRYDEV fixture</h1>'});
+    if(u.origin==='https://agrydev.co.za'&&['/','/camps/'].includes(u.pathname)){
+      const selection=u.searchParams.get('post')==='field-notes'?{kind:'post',slug:'field-notes'}:
+        {kind:'section',page:u.pathname==='/camps/'?'camps':'home'};
+      return route.fulfill({contentType:'text/html',body:`<h1>Public AGRYDEV fixture</h1>
+        <a href="/?post=field-notes">Read field notes</a>
+        <script>
+          window.addEventListener('message',event=>{
+            if(event.source!==parent||event.origin!==${JSON.stringify(local)}||
+               event.data?.type!=='agrydev.site-location.request.v1')return;
+            parent.postMessage({type:'agrydev.site-location.v1',location:${JSON.stringify(selection)}},event.origin);
+          });
+        </script>`});
+    }
     external.push(u.origin);return route.abort();
   });
   const p=await context.newPage();
@@ -208,6 +219,13 @@ try {
   await toolbar.waitFor();
   const publicFrame=p.frameLocator('iframe[title="AGRYDEV public website"]');
   await publicFrame.getByRole('heading',{name:'Public AGRYDEV fixture'}).waitFor();
+  const editLink=toolbar.getByRole('link',{name:'Edit this page'});
+  await editLink.waitFor();
+  assert.equal(await editLink.getAttribute('href'),'/dashboard/?edit=home');
+  await publicFrame.getByRole('link',{name:'Read field notes'}).click();
+  const postLink=editLink.and(toolbar.locator('a[href="/dashboard/?edit_kind=post&edit_slug=field-notes"]'));
+  await postLink.waitFor();
+  assert.equal(await p.url(),local+'/site/');
   for(const [selection,expected] of [
     ['kind=section&page=camps','https://agrydev.co.za/camps/'],
     ['kind=post&slug=field-notes','https://agrydev.co.za/?post=field-notes'],

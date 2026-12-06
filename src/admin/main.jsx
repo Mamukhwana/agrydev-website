@@ -168,7 +168,7 @@ function OwnerSite({onSignOut}){
      <strong>AGRYDEV <span>· Admin</span></strong>
      <div><a href="/dashboard/">Dashboard</a>{current&&<a href={'/dashboard/?'+destination}>Edit this page</a>}<button type="button" onClick={onSignOut}>Sign out</button></div>
    </nav>
-   <iframe title="AGRYDEV public website" src={publicUrl} referrerPolicy="no-referrer"
+   <iframe ref={iframe} title="AGRYDEV public website" src={publicUrl} referrerPolicy="no-referrer"
      onLoad={()=>iframe.current?.contentWindow?.postMessage({type:'agrydev.site-location.request.v1'},publicOrigin)}
      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"/>
    <noscript><a href={publicSite}>Open the AGRYDEV website</a></noscript>
