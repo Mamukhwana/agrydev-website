@@ -55,12 +55,20 @@ async function openPage(path){
   await page.goto(admin+path);
   return page;
 }
-async function signIn(page){
+async function signIn(page,{outageAfterMfa=false}={}){
   await page.getByLabel('Email address').fill('owner@example.invalid');
   await page.getByLabel('Password',{exact:true}).fill('fixture-pass');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await page.getByLabel('Authenticator code').fill('123456');
+  roleUnavailable=outageAfterMfa;
   await page.getByRole('button',{name:'Verify code'}).click();
+  if(outageAfterMfa){
+    const retry=page.getByRole('button',{name:'Try again'});
+    await retry.waitFor();
+    assert.equal(await page.getByLabel('Authenticator code').count(),0);
+    roleUnavailable=false;
+    await retry.click();
+  }
   await dashboard(page);
 }
 async function dashboard(page){
@@ -76,7 +84,11 @@ async function assertNoWebStorageCredentials(page){
 try{
   await launch();
   const initial=await openPage('/dashboard/');
+  const waitingTab=await openPage('/login/');
+  await login(waitingTab);
   await signIn(initial);
+  await dashboard(waitingTab);
+  await waitingTab.close();
   // Advance beyond the former idle timeout with the browser left untouched.
   f.now+=11*60;
   await initial.clock.fastForward(11*60*1000);
@@ -121,7 +133,10 @@ try{
   await login(signedOut);
   console.log('Passed rotation after browser restart, logout across tabs and durable logout');
 
-  await signIn(signedOut);
+  await signIn(signedOut,{outageAfterMfa:true});
+  assert.equal(providerCount('/auth/v1/token','?grant_type=password'),2);
+  assert.equal(f.calls.filter(call=>call.p.endsWith('/verify')).length,2);
+  console.log('Passed post-MFA verification outage without repeating password or MFA');
   f.member=false;
   await signedOut.reload();
   await login(signedOut);
