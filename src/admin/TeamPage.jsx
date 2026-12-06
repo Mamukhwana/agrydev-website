@@ -5,6 +5,7 @@ import './team.css';
 const roleNames={owner:'Owner',editor:'Editor',reviewer:'Reviewer'};
 const statusNames={active:'Active',invited:'Invited',revoked:'Revoked',expired:'Expired'};
 const expires=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'});
+const accessExpired=err=>[401,403].includes(err?.status)||['42501','PGRST301','PGRST302'].includes(err?.code);
 
 async function teamRpc(client,name,args,signal){
  const {data,error}=await client.rpc(name,args).abortSignal(signal);
@@ -31,7 +32,7 @@ export default function TeamPage({client,invite,onLock}){
   }).catch(err=>{
    if(controller.signal.aborted)return;
    setListError(true);
-   if(['42501','PGRST301','PGRST302'].includes(err?.code))lock.current?.('Sign in again to manage team access.');
+   if(accessExpired(err)){setMembers(null);setInvitation(null);lock.current?.('Sign in again to manage team access.');}
   });
   return ()=>controller.abort();
  },[client,refresh]);
@@ -63,6 +64,7 @@ export default function TeamPage({client,invite,onLock}){
    setEmail('');setConfirm(null);setRefresh(count=>count+1);
   }catch(err){
    if(controller.signal.aborted)return;
+   if(accessExpired(err)){setMembers(null);lock.current?.('Sign in again to manage team access.');return;}
    if(change==='existing'&&err?.code==='22023')setError('A confirmed account with a password is required. For a new user, choose Invitation link.');
    else setError(change==='invite'?'The invitation could not be created. For someone who already has a confirmed account, choose Existing account. Otherwise refresh the list and try again.':'The change could not be confirmed. Refresh the team list and check access before trying again.');
   }finally{
