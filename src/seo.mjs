@@ -9,10 +9,12 @@ export const summaries={
  blog:'Read the AGRYDEV Journal.',
 };
 export const nativePaths={home:'',camps:'camps/',summit:'summit/',corporate:'corporate/'};
+export const cmsPaths={blog:'journal/',pages:'pages/'};
+export const readerPath='read/';
 export function canonicalFor(scope){
  if(Object.hasOwn(nativePaths,scope))return siteRoot+nativePaths[scope];
- if(['pages','blog'].includes(scope))return siteRoot+'?'+scope+'=1';
- if(/^(page|post):[a-z0-9]+(?:-[a-z0-9]+)*$/.test(scope))return siteRoot+'?'+scope.replace(':','=');
+ if(Object.hasOwn(cmsPaths,scope))return siteRoot+cmsPaths[scope];
+ if(/^(page|post):[a-z0-9]+(?:-[a-z0-9]+)*$/.test(scope))return siteRoot+readerPath+'?'+scope.replace(':','=');
  return '';
 }
 function value(input,max){return typeof input==='string'?input.trim().slice(0,max):'';}
@@ -24,6 +26,7 @@ export function safeImage(input){
 export function seo(scope,config,content={}){
  const global=config?.site||{},page=scope==='site'?{}:config?.[scope]||{};
  const site=value(global.name,120)||'AGRYDEV';
+ if(content.missing||scope==='read')return {title:site+' | '+(content.missing?'Page not found':'Website content'),site,noindex:true};
  const fallback=value(content.title,140)||(scope==='credits'?'Image Attribution':settingsLabels[scope]);
  return {
   title:value(page.title,120)||((scope==='home'||scope==='site')?value(global.title,120)||site+' | Home & Ecosystem':fallback?site+' | '+fallback:site),
@@ -42,6 +45,7 @@ export async function fetchSettings(scope,key,signal){
 }
 export function tags(m){
  return [
+  ['meta','name','robots',m.noindex?'noindex':null],
   ['meta','name','description',m.description],['link','rel','canonical',m.url],
   ['meta','property','og:type','website'],['meta','property','og:title',m.title],['meta','property','og:description',m.description],
   ['meta','property','og:site_name',m.site],['meta','property','og:url',m.url],['meta','property','og:image',m.image],

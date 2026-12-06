@@ -1,4 +1,4 @@
-import {applySeo,fetchSettings,nativePaths,seo} from './seo.mjs';
+import {applySeo,cmsPaths,fetchSettings,nativePaths,readerPath,seo} from './seo.mjs';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import PublicCms from './PublicCms.jsx';
 import PageAssembly from './PageAssembly.jsx';
@@ -529,7 +529,10 @@ const SUMMIT_PASSES = [
 
 const pageNames = { home:'Home & Ecosystem', camps:'Youth Agri-Culture Camps', summit:'Agric Youth Culture Development Summit', corporate:'Corporate & ESD', 'photo-credits':'Image Attribution' };
 function entryPage(){
-  return document.querySelector('meta[name="agry-entry-page"]')?.getAttribute('content');
+  const marker=document.querySelector('meta[name="agry-entry-page"]')?.getAttribute('content');
+  if(marker)return marker;
+  const path=window.location.pathname;
+  return Object.entries({...cmsPaths,read:readerPath}).find(([,route])=>path.endsWith('/'+route))?.[0];
 }
 function localHref(relative){
   const entry=entryPage();
@@ -561,7 +564,7 @@ export default function App({editor=null}={}) {
   // Active Top-Level Page View ('home' | 'camps' | 'summit' | 'corporate')
   const [routePage, setActivePage] = useState(fromHash);
   const activePage=editor?.page??routePage;
-  const [dynamicRoute]=useState(()=>import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search):null);
+  const [dynamicRoute]=useState(()=>!editor&&import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'?cmsRoute(window.location.search,entryPage()):null);
   const [published,setPublished]=useState({});
   const [cmsMeta,setCmsMeta]=useState({});
   const seoScope=dynamicRoute?(dynamicRoute.slug?dynamicRoute.kind+':'+dynamicRoute.slug:dynamicRoute.kind==='post'?'blog':'pages'):activePage==='photo-credits'?'credits':activePage;
@@ -874,7 +877,8 @@ export default function App({editor=null}={}) {
       {/* ===================================================================== */}
       {/* VIEW 1: HOME & ECOSYSTEM (FULL BRIGHT LANDING PAGE EXPERIENCE)        */}
       {/* ===================================================================== */}
-      {dynamicRoute&&<PublicCms route={dynamicRoute} onMetadata={setCmsMeta}/>}
+      {dynamicRoute&&<PublicCms route={dynamicRoute} onMetadata={setCmsMeta} localHref={localHref}/>}
+      {!dynamicRoute&&activePage==='read'&&<main id="main-content" tabIndex={-1} className="agry-cms-main flex-1"><h1>Website content</h1><nav aria-label="Content navigation"><a href={localHref(cmsPaths.blog)}>AGRYDEV Journal</a><a href={localHref(cmsPaths.pages)}>More from AGRYDEV</a></nav></main>}
       {!dynamicRoute && activePage === 'home' && (
         <main id="main-content" tabIndex={-1} className="flex-1 mc-home">
           <PageAssembly page={activePage} rows={assemblyRows} editor={editor}>
@@ -1789,7 +1793,7 @@ export default function App({editor=null}={}) {
                     Farmers Club Application Portal
                   </button>
                 </li>
-                {import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'&&<><li><a href={localHref('?blog=1')} className="hover:text-[#7CE35B] transition-colors">AGRYDEV Journal</a></li><li><a href={localHref('?pages=1')} className="hover:text-[#7CE35B] transition-colors">More from AGRYDEV</a></li></>}
+                {import.meta.env.VITE_AGRY_PUBLIC_CMS_ENABLE==='1'&&<><li><a href={localHref(cmsPaths.blog)} className="hover:text-[#7CE35B] transition-colors">AGRYDEV Journal</a></li><li><a href={localHref(cmsPaths.pages)} className="hover:text-[#7CE35B] transition-colors">More from AGRYDEV</a></li></>}
               </ul>
             </div>
 

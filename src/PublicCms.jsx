@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {markdownSegments} from './cms-markdown.mjs';
 import {cmsRequest} from './agry-public-cms.mjs';
+import {cmsPaths,readerPath} from './seo.mjs';
 
 function SafeBody({body}){
  return <div className="agry-cms-body">{markdownSegments(body).map((block,i)=>{
@@ -10,8 +11,8 @@ function SafeBody({body}){
   return <p key={i}>{block.text}</p>;
  })}</div>;
 }
-const link=entry=>'?'+new URLSearchParams({[entry.kind]:entry.slug});
-export default function PublicCms({route,onMetadata}){
+export default function PublicCms({route,onMetadata,localHref}){
+ const link=entry=>localHref(readerPath+'?'+new URLSearchParams({[entry.kind]:entry.slug}));
  const {kind,slug}=route;
  const [view,setView]=useState({key:'',state:'loading',items:[]});
  const key=kind+':'+(slug||'*');
@@ -22,7 +23,7 @@ export default function PublicCms({route,onMetadata}){
    .then(items=>{
     if(ctrl.signal.aborted)return;
     setView({key,state:'ready',items});
-    if(slug&&items[0]?.title)onMetadata?.({title:items[0].title,excerpt:items[0].excerpt});
+    if(slug)onMetadata?.(items.length?{title:items[0].title,excerpt:items[0].excerpt}:{missing:true});
    }).catch(()=>{if(!ctrl.signal.aborted)setView({key,state:'failure',items:[]});});
   return ()=>ctrl.abort();
  },[kind,slug,key,onMetadata]);
@@ -36,6 +37,6 @@ export default function PublicCms({route,onMetadata}){
      current?<SafeBody body={current.body}/>:slug?<p>This page is not published or no longer available.</p>:
      view.items.length?<div className="agry-cms-grid">{view.items.map(entry=><article key={entry.slug}><h2><a href={link(entry)}>{entry.title}</a></h2><p>{entry.excerpt}</p><a href={link(entry)} aria-label={'Read '+entry.title}>{kind==='post'?'Read article':'Open page'} →</a></article>)}</div>:
      <p>No {kind==='post'?'journal posts':'additional pages'} have been published yet.</p>}
-   <nav aria-label="Content navigation"><a href="./">Back to Home</a>{slug&&kind==='post'&&<a href="?blog=1">All journal posts</a>}</nav>
+   <nav aria-label="Content navigation"><a href={localHref('./')}>Back to Home</a>{slug&&kind==='post'&&<a href={localHref(cmsPaths.blog)}>All journal posts</a>}</nav>
  </main>;
 }
